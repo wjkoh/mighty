@@ -308,27 +308,27 @@ export function createCardElement(card, opts = {}) {
   }
 
   const rankLabel = RANK_LABELS[r];
-  const cornerPipSize = size === 'guide' ? 11 : 13;
+  const cornerPipSize = size === 'guide' ? 13 : size === 'trick' ? 15 : 17;
   let centerHtml = '';
 
   if (r === 12) {
     centerHtml = `
       <span class="card-center center-ace ${isMighty ? 'mighty-halo' : ''}">
-        ${suitPixelSvg(s, size === 'mini' ? 22 : size === 'guide' ? 30 : 44)}
+        ${suitPixelSvg(s, size === 'mini' ? 22 : size === 'guide' ? 38 : size === 'trick' ? 48 : 56)}
       </span>
     `;
   } else if (r >= 9 && r <= 11) {
     centerHtml = `
       <span class="card-center center-court">
-        ${courtPixelSvg(r, size === 'guide' ? 24 : 34, size === 'guide' ? 18 : 24)}
+        ${courtPixelSvg(r, size === 'guide' ? 30 : size === 'trick' ? 38 : 45, size === 'guide' ? 22 : size === 'trick' ? 28 : 33)}
         <span class="court-letter">${rankLabel}</span>
-        ${suitPixelSvg(s, size === 'guide' ? 15 : 18)}
+        ${suitPixelSvg(s, size === 'guide' ? 17 : size === 'trick' ? 20 : 22)}
       </span>
     `;
   } else {
     centerHtml = `
       <span class="card-center center-num">
-        ${suitPixelSvg(s, size === 'mini' ? 20 : size === 'guide' ? 24 : 33)}
+        ${suitPixelSvg(s, size === 'mini' ? 20 : size === 'guide' ? 30 : size === 'trick' ? 38 : 44)}
       </span>
     `;
   }
