@@ -1,4 +1,4 @@
-// Mighty — Physical 3D-Tilting Holofoil & Gold-Framed Playing Card Renderer
+// Mighty — Crisp Integer-Grid Hi-Bit Pixel-Art Playing Card Renderer (shape-rendering="crispEdges")
 
 export const SUIT_SPADES = 0;
 export const SUIT_DIAMONDS = 1;
@@ -24,7 +24,7 @@ export function cardRank(c) {
 }
 
 export function isPointCard(c) {
-  return c !== JOKER_ID && c >= 0 && (c % 13) >= 8; // 10, J, Q, K, A
+  return c !== JOKER_ID && c >= 0 && (c % 13) >= 8;
 }
 
 export function getMightyCard(giruda) {
@@ -48,43 +48,157 @@ export function suitColorClass(suit, fourColor = false) {
   return ['suit-spades', 'suit-diamonds', 'suit-hearts', 'suit-clubs', 'suit-nt'][suit] || '';
 }
 
-function suitGlyphSvg(suit, size = 32) {
-  switch (suit) {
-    case SUIT_SPADES:
-      return `<svg viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true"><path fill="currentColor" d="M16 2.5C11.2 9 3.6 13.8 3.6 19.4c0 3.6 2.9 5.9 6.1 5.9 2.2 0 4-1.1 5-2.6-.3 2.6-1.3 4.9-3.3 6.8h9.2c-2-1.9-3-4.2-3.3-6.8 1 1.5 2.8 2.6 5 2.6 3.2 0 6.1-2.3 6.1-5.9 0-5.6-7.6-10.4-12.4-16.9z"/></svg>`;
-    case SUIT_HEARTS:
-      return `<svg viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true"><path fill="currentColor" d="M16 28.8C15.5 28.3 3.6 20.3 3.6 12c0-4.4 3.4-7.8 7.4-7.8 2.5 0 4.2 1.3 5 3.1.8-1.8 2.5-3.1 5-3.1 4 0 7.4 3.4 7.4 7.8 0 8.3-11.9 16.3-12.4 16.8z"/></svg>`;
-    case SUIT_DIAMONDS:
-      return `<svg viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true"><path fill="currentColor" d="M16 2 28 16 16 30 4 16 16 2z"/></svg>`;
-    case SUIT_CLUBS:
-      return `<svg viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true"><path fill="currentColor" d="M16 3.2a5.7 5.7 0 0 0-3.3 10.3 5.7 5.7 0 1 0-3.3 10.6c2.2 0 4.1-1.1 5.1-2.8-.3 2.8-1.3 5.1-3.2 7.1h9.4c-1.9-2-2.9-4.3-3.2-7.1 1 1.7 2.9 2.8 5.1 2.8a5.7 5.7 0 1 0-3.3-10.6A5.7 5.7 0 0 0 16 3.2z"/></svg>`;
-    default:
-      return '';
+// Helper: compile ASCII pixel art rows into crisp crispEdges <rect> SVG!
+function pixelSvg(rows, colorMap, widthPx, heightPx, extraClass = '') {
+  const h = rows.length;
+  const w = rows[0].length;
+  let rects = '';
+  for (let y = 0; y < h; y++) {
+    const row = rows[y];
+    let x = 0;
+    while (x < w) {
+      const ch = row[x];
+      if (ch === '.' || !colorMap[ch]) {
+        x++;
+        continue;
+      }
+      let run = 1;
+      while (x + run < w && row[x + run] === ch) run++;
+      rects += `<rect x="${x}" y="${y}" width="${run}" height="1" fill="${colorMap[ch]}"/>`;
+      x += run;
+    }
   }
+  return `<svg class="px-svg ${extraClass}" viewBox="0 0 ${w} ${h}" width="${widthPx}" height="${heightPx}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
 }
 
-function courtCrownSvg(rank) {
-  if (rank === 11) {
-    return `<svg class="court-ornament" viewBox="0 0 48 28" aria-hidden="true"><path fill="#f59e0b" stroke="#78350f" stroke-width="1.5" d="M4 23 8 7l10 8 6-12 6 12 10-8 4 16H4z"/><rect x="6" y="23" width="36" height="3.5" rx="1.5" fill="#b45309"/></svg>`;
-  }
-  if (rank === 10) {
-    return `<svg class="court-ornament" viewBox="0 0 48 28" aria-hidden="true"><path fill="#f59e0b" stroke="#78350f" stroke-width="1.5" d="M6 23c3-9 9-13 18-19 9 6 15 10 18 19H6z"/><circle cx="24" cy="14" r="3.4" fill="#fffbeb"/></svg>`;
-  }
-  return `<svg class="court-ornament" viewBox="0 0 48 28" aria-hidden="true"><path fill="#f59e0b" stroke="#78350f" stroke-width="1.5" d="M24 3 38 14 24 25 10 14 24 3z"/><path fill="#fffbeb" d="M24 9l6 5-6 5-6-5 6-5z"/></svg>`;
+// Authentic 11x11 Hi-Bit Pixel Suit Pips
+const PIXEL_SUITS = {
+  [SUIT_SPADES]: [
+    '.....X.....',
+    '....XXX....',
+    '...XXXXX...',
+    '..XXXXXXX..',
+    '.XXXXXXXXX.',
+    'XXXXXXXXXXX',
+    'XXXXXXXXXXX',
+    '.XXXX.XXXX.',
+    '..XX.X.XX..',
+    '....XXX....',
+    '...XXXXX...',
+  ],
+  [SUIT_HEARTS]: [
+    '.XXX...XXX.',
+    'XXXXX.XXXXX',
+    'XXXXXXXXXXX',
+    'XXXXXXXXXXX',
+    'XXXXXXXXXXX',
+    '.XXXXXXXXX.',
+    '..XXXXXXX..',
+    '...XXXXX...',
+    '....XXX....',
+    '.....X.....',
+    '...........',
+  ],
+  [SUIT_DIAMONDS]: [
+    '.....X.....',
+    '....XXX....',
+    '...XXXXX...',
+    '..XXXXXXX..',
+    '.XXXXXXXXX.',
+    'XXXXXXXXXXX',
+    '.XXXXXXXXX.',
+    '..XXXXXXX..',
+    '...XXXXX...',
+    '....XXX....',
+    '.....X.....',
+  ],
+  [SUIT_CLUBS]: [
+    '....XXX....',
+    '...XXXXX...',
+    '...XXXXX...',
+    '....XXX....',
+    '.XXX.X.XXX.',
+    'XXXXXXXXXXX',
+    'XXXXXXXXXXX',
+    '.XXX.X.XXX.',
+    '....XXX....',
+    '...XXXXX...',
+    '..XXXXXXX..',
+  ],
+};
+
+// Authentic 15x11 Pixel-Art Royal Emblems for K, Q, J
+const PIXEL_KING = [
+  '.O...........O.',
+  '.OG...OOO...GO.',
+  '.OG..OGGGO..GO.',
+  '.OGG.OGGGO.GGO.',
+  '.OGGGOGGGOGGGO.',
+  '.OGGGGGGGGGGO..',
+  '.OGGRGGBGGRGO..',
+  '.OGGGGGGGGGGO..',
+  '.OOOOOOOOOOOO..',
+  '..ODDDDDDDDO...',
+  '..OOOOOOOOOO...',
+];
+
+const PIXEL_QUEEN = [
+  '......OOO......',
+  '.....OGGGO.....',
+  '..O..OGPGO..O..',
+  '.OGO.OGGGO.OGO.',
+  '.OGGOGGGGGOGGO.',
+  '..OGGGGGGGGGO..',
+  '..OGGOGBGOGGO..',
+  '..OGGGGGGGGGO..',
+  '..OOOOOOOOOOO..',
+  '...ODDDDDDDO...',
+  '...OOOOOOOOO...',
+];
+
+const PIXEL_JACK = [
+  '......OOO......',
+  '.....OGGGO.....',
+  '....OGGBGGO....',
+  '...OGGBBBGGO...',
+  '..OGGBBGBBGGO..',
+  '.OGGBBGGGBBGGO.',
+  '..OGGBBGBBGGO..',
+  '...OGGBBBGGO...',
+  '....OGGBGGO....',
+  '.....OGGGO.....',
+  '......OOO......',
+];
+
+const COURT_COLORS = {
+  O: '#181b24',
+  G: '#ffbe0b',
+  D: '#cc7a00',
+  R: '#fe5f55',
+  B: '#009dff',
+  P: '#2ec4b6',
+};
+
+function suitPixelSvg(suit, sizePx) {
+  const rows = PIXEL_SUITS[suit];
+  if (!rows) return '';
+  return pixelSvg(rows, { X: 'currentColor' }, sizePx, sizePx, 'px-suit-glyph');
 }
 
-/**
- * Attach live Balatro-style 3D perspective tilt + specular light tracking to a card element.
- */
+function courtPixelSvg(rank, wPx, hPx) {
+  const rows = rank === 11 ? PIXEL_KING : rank === 10 ? PIXEL_QUEEN : PIXEL_JACK;
+  return pixelSvg(rows, COURT_COLORS, wPx, hPx, 'court-ornament');
+}
+
 export function attachCardTilt(el) {
   el.addEventListener('pointermove', (e) => {
     if (el.classList.contains('card-illegal')) return;
     const rect = el.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    const px = (e.clientX - rect.left) / rect.width; // 0..1
-    const py = (e.clientY - rect.top) / rect.height; // 0..1
-    const ry = (px - 0.5) * 26; // deg
-    const rx = (0.5 - py) * 22; // deg
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    const ry = (px - 0.5) * 28;
+    const rx = (0.5 - py) * 24;
     el.style.setProperty('--rx', `${rx.toFixed(1)}deg`);
     el.style.setProperty('--ry', `${ry.toFixed(1)}deg`);
     el.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
@@ -167,7 +281,6 @@ export function createCardElement(card, opts = {}) {
     showBadges && isPt && !isMighty
       ? `<span class="card-pt-dot" title="${lang === 'ko' ? '점수 카드 (1점)' : 'Point Card (1 pt)'}">★</span>`
       : '';
-
   const foilSheen = `<span class="card-foil-sheen" aria-hidden="true"></span>`;
 
   if (isJoker) {
@@ -178,7 +291,7 @@ export function createCardElement(card, opts = {}) {
           <span class="joker-vtext">JOKER</span>
         </span>
         <span class="card-joker-art-wrap">
-          <img class="card-joker-art" src="./assets/joker.webp" alt="Joker" draggable="false" />
+          <img class="card-joker-art px-img" src="./assets/joker-px.png" alt="Joker" draggable="false" />
         </span>
         <span class="card-corner corner-br joker-corner">
           <span class="rank">★</span>
@@ -195,27 +308,27 @@ export function createCardElement(card, opts = {}) {
   }
 
   const rankLabel = RANK_LABELS[r];
-  const suitSym = SUIT_SYMBOLS[s];
+  const cornerPipSize = size === 'guide' ? 11 : 13;
   let centerHtml = '';
 
   if (r === 12) {
     centerHtml = `
       <span class="card-center center-ace ${isMighty ? 'mighty-halo' : ''}">
-        ${suitGlyphSvg(s, size === 'mini' ? 22 : size === 'guide' ? 32 : 46)}
+        ${suitPixelSvg(s, size === 'mini' ? 22 : size === 'guide' ? 30 : 44)}
       </span>
     `;
   } else if (r >= 9 && r <= 11) {
     centerHtml = `
       <span class="card-center center-court">
-        ${courtCrownSvg(r)}
+        ${courtPixelSvg(r, size === 'guide' ? 24 : 34, size === 'guide' ? 18 : 24)}
         <span class="court-letter">${rankLabel}</span>
-        ${suitGlyphSvg(s, size === 'mini' ? 16 : size === 'guide' ? 18 : 22)}
+        ${suitPixelSvg(s, size === 'guide' ? 15 : 18)}
       </span>
     `;
   } else {
     centerHtml = `
       <span class="card-center center-num">
-        ${suitGlyphSvg(s, size === 'mini' ? 20 : size === 'guide' ? 26 : 36)}
+        ${suitPixelSvg(s, size === 'mini' ? 20 : size === 'guide' ? 24 : 33)}
       </span>
     `;
   }
@@ -225,12 +338,12 @@ export function createCardElement(card, opts = {}) {
       <span class="card-inner-frame" aria-hidden="true"></span>
       <span class="card-corner corner-tl">
         <span class="rank">${rankLabel}</span>
-        <span class="suit">${suitSym}</span>
+        <span class="suit">${suitPixelSvg(s, cornerPipSize)}</span>
       </span>
       ${centerHtml}
       <span class="card-corner corner-br">
         <span class="rank">${rankLabel}</span>
-        <span class="suit">${suitSym}</span>
+        <span class="suit">${suitPixelSvg(s, cornerPipSize)}</span>
       </span>
       ${ptDot}
       ${foilSheen}
@@ -239,7 +352,7 @@ export function createCardElement(card, opts = {}) {
     ${newTag}
   `;
 
-  el.setAttribute('aria-label', `${rankLabel} of ${suitSym}`);
+  el.setAttribute('aria-label', `${rankLabel} of ${SUIT_SYMBOLS[s]}`);
   if (size === 'hand' || size === 'trick') attachCardTilt(el);
   return el;
 }
@@ -247,6 +360,6 @@ export function createCardElement(card, opts = {}) {
 export function createCardBackElement(size = 'mini') {
   const el = document.createElement('div');
   el.className = `playing-card card-back card-size-${size}`;
-  el.innerHTML = `<span class="card-face"><img src="./assets/card-back.webp" alt="" draggable="false" /></span>`;
+  el.innerHTML = `<span class="card-face"><img class="px-img" src="./assets/card-back-px.png" alt="" draggable="false" /></span>`;
   return el;
 }

@@ -5,10 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Mighty (마이티) — Korean 5-Player Card Game with Go WebAssembly AI</title>
   <meta name="description" content="Play South Korea's classic 5-player trick-taking card game Mighty (마이티) in your browser against Go WebAssembly PIMC AI bots, with an interactive 3-minute tutorial, visual rulebook, and English/Korean support." />
-  <meta name="theme-color" content="#131924" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=Noto+Sans+KR:wght@500;700;900&family=Outfit:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <meta name="theme-color" content="#191c24" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
@@ -63,6 +60,7 @@
           <div id="gauge-bar-ruling" class="gauge-fill-ruling" style="width:0%"></div>
           <div id="gauge-marker-target" class="gauge-marker" style="left:65%"></div>
           <div id="gauge-bar-opp" class="gauge-fill-opp" style="width:0%"></div>
+          <div class="gauge-pixel-grid" aria-hidden="true"></div>
         </div>
       </div>
 
@@ -181,8 +179,8 @@
       </div>
       <div class="welcome-hero">
         <div class="welcome-art-fan">
-          <img class="fan-back" src="./assets/card-back.webp" alt="" />
-          <img class="fan-joker" src="./assets/joker.webp" alt="Mighty Joker" />
+          <img class="fan-back px-img" src="./assets/card-back-px.png" alt="" />
+          <img class="fan-joker px-img" src="./assets/joker-px.png" alt="Mighty Joker" />
         </div>
         <div class="welcome-copy">
           <h2 id="w-title">Mighty</h2>

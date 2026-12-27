@@ -24,10 +24,10 @@ import { STRINGS, SUIT_NAMES, BOT_NAMES, t } from './i18n.js';
 const STORAGE_KEY = 'mighty_prefs_v1';
 const SEAT_AVATARS = [
   null,
-  './assets/avatar-mina.webp',
-  './assets/avatar-junho.webp',
-  './assets/avatar-sora.webp',
-  './assets/avatar-taehyun.webp',
+  './assets/avatar-mina-px.png',
+  './assets/avatar-junho-px.png',
+  './assets/avatar-sora-px.png',
+  './assets/avatar-taehyun-px.png',
 ];
 const SEAT_GL_COORDS = [
   [0.5, 0.82],
@@ -1245,7 +1245,7 @@ class MightyApp {
       const totCls = tot > 0 ? 'pos' : tot < 0 ? 'neg' : '';
       const handLen = (s.hands[p] || []).length;
       const backsHtml = Array.from({ length: Math.min(handLen, 10) })
-        .map(() => `<span class="mini-back"><img src="./assets/card-back.webp" alt="" /></span>`)
+        .map(() => `<span class="mini-back"><img class="px-img" src="./assets/card-back-px.png" alt="" /></span>`)
         .join('');
       const bubbleHtml = this.seatBubbles[p]
         ? `<div class="seat-bubble">${this.seatBubbles[p]}</div>`
@@ -1254,7 +1254,7 @@ class MightyApp {
       seatEl.innerHTML = `
         <div class="seat-card">
           <div class="seat-avatar-wrap">
-            <img src="${SEAT_AVATARS[p]}" alt="${BOT_NAMES[L][p]}" />
+            <img class="px-img" src="${SEAT_AVATARS[p]}" alt="${BOT_NAMES[L][p]}" />
           </div>
           <div class="seat-info">
             <div class="seat-name-row">
