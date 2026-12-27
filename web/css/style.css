@@ -1545,13 +1545,14 @@ body {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.22s ease, visibility 0.22s ease;
+  transition: opacity 0.22s ease, visibility 0s linear 0.22s;
 }
 
 .modal-backdrop.open {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
+  transition: opacity 0.22s ease, visibility 0s linear 0s;
 }
 
 .modal-card {

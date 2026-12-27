@@ -39,6 +39,9 @@ With [Nix](https://nixos.org/) and [direnv](https://direnv.net/), or Go 1.24+ an
 # Run race-enabled Go unit tests and self-play invariants
 task test
 
+# Run real-world headless Chrome human-play E2E tests (3 full 10-trick hands)
+task test:e2e
+
 # Run 400 multi-core AI self-play hands (or benchmark Master vs. Casual)
 task sim GAMES=400
 go run ./cmd/mighty-sim -games 200 -benchmark

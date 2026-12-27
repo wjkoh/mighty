@@ -12,6 +12,12 @@ tasks:
       - go vet ./...
       - go test -race -count=1 ./...
 
+  test:e2e:
+    desc: Run real-world headless Chrome human-play E2E tests against compiled WASM app
+    deps: ["build:wasm"]
+    cmds:
+      - node ./e2e/play_e2e.mjs
+
   sim:
     desc: Run multi-core Go AI self-play benchmark and calibration
     vars:

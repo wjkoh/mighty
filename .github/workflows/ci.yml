@@ -24,6 +24,27 @@ jobs:
       - name: Build simulation CLI
         run: CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" ./cmd/mighty-sim
 
+  e2e-browser:
+    name: Real-World Chrome Human-Play E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Compile Go WebAssembly Engine
+        run: |
+          GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o ./web/mighty.wasm ./cmd/mighty-wasm
+          GOROOT="$(go env GOROOT)"
+          if [ -f "$GOROOT/lib/wasm/wasm_exec.js" ]; then
+            cp -f "$GOROOT/lib/wasm/wasm_exec.js" ./web/wasm_exec.js
+          else
+            cp -f "$GOROOT/misc/wasm/wasm_exec.js" ./web/wasm_exec.js
+          fi
+      - name: Run 3-Hand Headless Chrome Human-Play E2E Suite
+        run: node ./e2e/play_e2e.mjs
+
   nix-verify:
     name: Nix Flake & vendorHash Drift Check
     runs-on: ubuntu-latest

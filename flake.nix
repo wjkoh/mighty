@@ -23,6 +23,7 @@
           go
           go-tools
           go-task
+          nodejs
           git
           python3
           python3Packages.pillow
