@@ -1,8 +1,8 @@
 // Mighty (마이티) — Main Game Controller (Go WASM Worker + WebGL2 + SVG Cards + Bilingual Guide)
 
-import { TableGL } from './webgl/table-gl.js?v=20261227s';
-import { sound } from './audio/sound.js?v=20261227s';
-import { bgm } from './audio/bgm.js?v=20261227s';
+import { TableGL } from './webgl/table-gl.js?v=20261227t';
+import { sound } from './audio/sound.js?v=20261227t';
+import { bgm } from './audio/bgm.js?v=20261227t';
 import {
   SUIT_SPADES,
   SUIT_DIAMONDS,
@@ -18,9 +18,9 @@ import {
   getJokerCallCard,
   formatCardText,
   createCardElement,
-} from './ui/cards-svg.js?v=20261227s';
-import { GuideController, renderCardTracker } from './ui/guide.js?v=20261227s';
-import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227s';
+} from './ui/cards-svg.js?v=20261227t';
+import { GuideController, renderCardTracker } from './ui/guide.js?v=20261227t';
+import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227t';
 
 const STORAGE_KEY = 'mighty_prefs_v1';
 const SESSION_KEY = 'mighty_session_v1';
@@ -48,7 +48,7 @@ const PACE_MS = {
 // ==================== WASM WORKER RPC CLIENT ====================
 class WasmEngineClient {
   constructor() {
-    this.worker = new Worker('./js/wasm-worker.js?v=20261227s');
+    this.worker = new Worker('./js/wasm-worker.js?v=20261227t');
     this.nextId = 1;
     this.pending = new Map();
     this.fatalError = null;
@@ -168,8 +168,37 @@ class MightyApp {
     );
 
     this.bindUI();
+    this.syncLangToUrl(this.prefs.lang);
     this.applyPrefsToUI();
     this.boot();
+  }
+
+  getUrlLang() {
+    try {
+      const raw = new URLSearchParams(window.location.search).get('lang');
+      if (!raw) return null;
+      const norm = raw.toLowerCase().trim();
+      if (norm === 'ko' || norm === 'kr') return 'ko';
+      if (norm === 'en') return 'en';
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  syncLangToUrl(lang) {
+    try {
+      const url = new URL(window.location.href);
+      if (lang === 'ko') {
+        url.searchParams.set('lang', 'ko');
+      } else {
+        url.searchParams.delete('lang');
+      }
+      const next = url.toString();
+      if (next !== window.location.href) {
+        window.history.replaceState(null, '', next);
+      }
+    } catch {}
   }
 
   loadPrefs() {
@@ -191,10 +220,19 @@ class MightyApp {
       roundNumber: 1,
       dealer: 0,
     };
+    const urlLang = this.getUrlLang();
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-      return { ...defaults, ...saved };
+      const merged = { ...defaults, ...saved };
+      if (urlLang) {
+        merged.lang = urlLang;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+        } catch {}
+      }
+      return merged;
     } catch {
+      if (urlLang) defaults.lang = urlLang;
       return defaults;
     }
   }
@@ -551,6 +589,7 @@ class MightyApp {
     this.prefs.lang = lang === 'ko' ? 'ko' : 'en';
     document.documentElement.lang = this.prefs.lang;
     this.savePrefs();
+    this.syncLangToUrl(this.prefs.lang);
     this.hideCoach();
     this.applyPrefsToUI();
     if (this.guide.isOpen()) this.guide.render();
@@ -562,6 +601,11 @@ class MightyApp {
 
   applyPrefsToUI() {
     const L = this.prefs.lang;
+    document.documentElement.lang = L;
+    document.title =
+      L === 'ko'
+        ? '마이티 (Mighty) | 한국의 클래식 5인 카드 게임'
+        : "Mighty | Korea's Classic 5-Player Card Game";
     sound.setMuted(!this.prefs.soundOn);
     bgm.setEnabled(!!this.prefs.bgmOn);
     this.tableGL.setCrt(!!this.prefs.crtOn);
@@ -2609,71 +2653,117 @@ class MightyApp {
 
     const myTurnToPlay = s.phase === 'playing' && s.currentPlayer === 0 && !this.botBusy && !this.trickFreeze;
     const myTurnKitty = s.phase === 'kitty' && s.declarer === 0;
-
     const staged = this.getStagedCard();
 
-    hand.forEach((card, idx) => {
-      // Balatro-style curved arc fan + asynchronous living breathing stagger
-      const mid = (hand.length - 1) / 2;
-      const offset = idx - mid;
-      const arcDrop = Math.min(18, offset * offset * 0.72);
+    // Group into horizontal overlapping clusters: Power (Mighty/Joker) + same-suit groups
+    const powerCards = [];
+    const regularCards = [];
+    const mightyCard = s.phase !== 'bidding' && displayGiruda >= 0 ? getMightyCard(displayGiruda) : -1;
+    for (const card of hand) {
+      if (card === JOKER_ID || (mightyCard >= 0 && card === mightyCard)) {
+        powerCards.push(card);
+      } else {
+        regularCards.push(card);
+      }
+    }
+    powerCards.sort((a, b) => (a === mightyCard ? -1 : b === mightyCard ? 1 : a - b));
 
-      if (myTurnToPlay && card === staged) {
-        const ghost = document.createElement('button');
-        ghost.type = 'button';
-        ghost.className = 'playing-card card-size-hand card-staged-ghost';
-        ghost.dataset.cardId = String(card);
-        ghost.setAttribute('aria-pressed', 'true');
-        ghost.setAttribute('aria-label', formatCardText(card, L));
-        ghost.innerHTML = '<span class="ghost-return-ico" aria-hidden="true">↩</span>';
-        ghost.style.zIndex = String(10 + idx);
-        ghost.style.setProperty('--card-idx', String(idx));
-        ghost.style.setProperty('--fan-rot', `${(offset * 1.9).toFixed(2)}deg`);
-        ghost.style.setProperty('--fan-y', `${arcDrop.toFixed(1)}px`);
-        ghost.addEventListener('click', (e) => {
-          e.stopPropagation();
-          sound.bidClick();
-          this.setStagedCard(null);
-        });
-        container.appendChild(ghost);
-        return;
+    const clusters = [];
+    if (powerCards.length > 0) {
+      clusters.push({ key: 'power', isPower: true, isTrump: false, cards: powerCards });
+    }
+    for (const card of regularCards) {
+      const su = cardSuit(card);
+      const prev = clusters[clusters.length - 1];
+      if (prev && !prev.isPower && prev.suit === su) {
+        prev.cards.push(card);
+      } else {
+        clusters.push({ key: `suit-${su}`, suit: su, isPower: false, isTrump: su === displayGiruda, cards: [card] });
+      }
+    }
+
+    container.dataset.dense = hand.length >= 11 ? '1' : '0';
+    container.dataset.clusters = String(clusters.length);
+
+    let idx = 0;
+    const mid = (hand.length - 1) / 2;
+
+    for (const cluster of clusters) {
+      const groupEl = document.createElement('div');
+      groupEl.className = `suit-cluster${cluster.isPower ? ' cluster-power' : ''}${cluster.isTrump ? ' cluster-trump' : ''}`;
+      groupEl.dataset.suit = cluster.key;
+      if (cluster.cards.length >= 10) {
+        groupEl.style.setProperty('--m-overlap', '-22px');
+      } else if (cluster.cards.length >= 8) {
+        groupEl.style.setProperty('--m-overlap', '-18px');
       }
 
-      let legal = true;
-      let illegalTooltip = '';
-      if (myTurnToPlay) {
-        legal = this.legal.legalCards.includes(card);
-        if (!legal) {
-          const code = this.legal.reasons[card];
-          illegalTooltip = code ? t(L, `reason_${code}`) : '';
+      for (const card of cluster.cards) {
+        // Balatro-style curved arc fan + asynchronous living breathing stagger
+        const offset = idx - mid;
+        const arcDrop = Math.min(18, offset * offset * 0.72);
+
+        if (myTurnToPlay && card === staged) {
+          const ghost = document.createElement('button');
+          ghost.type = 'button';
+          ghost.className = 'playing-card card-size-hand card-staged-ghost';
+          ghost.dataset.cardId = String(card);
+          ghost.setAttribute('aria-pressed', 'true');
+          ghost.setAttribute('aria-label', formatCardText(card, L));
+          ghost.innerHTML = '<span class="ghost-return-ico" aria-hidden="true">↩</span>';
+          ghost.style.zIndex = String(10 + idx);
+          ghost.style.setProperty('--card-idx', String(idx));
+          ghost.style.setProperty('--fan-rot', `${(offset * 1.9).toFixed(2)}deg`);
+          ghost.style.setProperty('--fan-y', `${arcDrop.toFixed(1)}px`);
+          ghost.addEventListener('click', (e) => {
+            e.stopPropagation();
+            sound.bidClick();
+            this.setStagedCard(null);
+          });
+          groupEl.appendChild(ghost);
+          idx++;
+          continue;
         }
+
+        let legal = true;
+        let illegalTooltip = '';
+        if (myTurnToPlay) {
+          legal = this.legal.legalCards.includes(card);
+          if (!legal) {
+            const code = this.legal.reasons[card];
+            illegalTooltip = code ? t(L, `reason_${code}`) : '';
+          }
+        }
+
+        const el = createCardElement(card, {
+          giruda: displayGiruda,
+          trickNumber: s.trickNumber,
+          showBadges: this.prefs.showBadges,
+          fourColor: this.prefs.fourColor,
+          lang: L,
+          size: 'hand',
+          isNew: myTurnKitty && this.kittyNewCards.has(card),
+          isCoach: this.coachHighlightCards.has(card),
+          isSelected: myTurnKitty && this.kittySelected.has(card),
+          legal,
+          illegalTooltip,
+        });
+
+        el.style.zIndex = String(10 + idx);
+        el.style.setProperty('--card-idx', String(idx));
+        el.style.setProperty('--fan-rot', `${(offset * 1.9).toFixed(2)}deg`);
+        el.style.setProperty('--fan-y', `${arcDrop.toFixed(1)}px`);
+
+        el.addEventListener('pointerenter', (e) => {
+          if (e.pointerType !== 'touch' && !el.classList.contains('card-illegal')) sound.cardHover();
+        });
+        el.addEventListener('click', () => this.handleHumanCardClick(card));
+        groupEl.appendChild(el);
+        idx++;
       }
 
-      const el = createCardElement(card, {
-        giruda: displayGiruda,
-        trickNumber: s.trickNumber,
-        showBadges: this.prefs.showBadges,
-        fourColor: this.prefs.fourColor,
-        lang: L,
-        size: 'hand',
-        isNew: myTurnKitty && this.kittyNewCards.has(card),
-        isCoach: this.coachHighlightCards.has(card),
-        isSelected: myTurnKitty && this.kittySelected.has(card),
-        legal,
-        illegalTooltip,
-      });
-
-      el.style.zIndex = String(10 + idx);
-      el.style.setProperty('--card-idx', String(idx));
-      el.style.setProperty('--fan-rot', `${(offset * 1.9).toFixed(2)}deg`);
-      el.style.setProperty('--fan-y', `${arcDrop.toFixed(1)}px`);
-
-      el.addEventListener('pointerenter', (e) => {
-        if (e.pointerType !== 'touch' && !el.classList.contains('card-illegal')) sound.cardHover();
-      });
-      el.addEventListener('click', () => this.handleHumanCardClick(card));
-      container.appendChild(el);
-    });
+      container.appendChild(groupEl);
+    }
   }
 
   renderHintStrip() {
