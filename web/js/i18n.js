@@ -1,5 +1,5 @@
 // Mighty — English (default) & Korean (한국어) Localization Dictionary
-import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261227k';
+import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261227l';
 
 export const SUIT_NAMES = {
   en: ['Spades', 'Diamonds', 'Hearts', 'Clubs', 'No-Giruda'],
@@ -196,8 +196,9 @@ export const STRINGS = {
     coachOff: 'OFF',
     settingCrt: 'CRT Scanlines',
     settingBgm: 'Music',
+    btnNextTrack: 'Next Track',
     settingSound: 'Sound Effects',
-    musicCredit: 'Music: Scott Joplin & Erik Satie (Public Domain)',
+    musicCredit: 'Music: Scott Joplin, Erik Satie & Claude Debussy (Public Domain)',
     settingSpeed: 'Bot Pace',
     speedRelaxed: 'Relaxed',
     speedNormal: 'Normal',
@@ -444,8 +445,9 @@ export const STRINGS = {
     coachOff: 'OFF',
     settingCrt: 'CRT 주사선',
     settingBgm: '배경음악',
+    btnNextTrack: '다음 곡',
     settingSound: '효과음',
-    musicCredit: '배경음악: 스콧 조플린 · 에릭 사티 (퍼블릭 도메인)',
+    musicCredit: '배경음악: 조플린 · 사티 · 드뷔시 (퍼블릭 도메인)',
     settingSpeed: '봇 속도',
     speedRelaxed: '느리게',
     speedNormal: '보통',

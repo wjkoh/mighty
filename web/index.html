@@ -6,7 +6,7 @@
   <title>Mighty (마이티) | 5-Player Korean Card Game</title>
   <meta name="description" content="Play South Korea's classic 5-player trick-taking card game Mighty (마이티) in your browser against Go WebAssembly AI bots, with a 3-minute tutorial, visual guide, and English/Korean support." />
   <meta name="theme-color" content="#191c24" />
-  <link rel="stylesheet" href="./css/style.css?v=20261227k" />
+  <link rel="stylesheet" href="./css/style.css?v=20261227l" />
 </head>
 <body>
   <!-- Full-viewport WebGL2 Balatro-Inspired Domain-Warped Liquid Plasma Vortex -->
@@ -339,9 +339,13 @@
           <input type="checkbox" id="chk-crt" />
         </label>
         <label class="setting-toggle">
-          <span id="s-bgm-lbl">Background Music (Public Domain)</span>
+          <span id="s-bgm-lbl">Music</span>
           <input type="checkbox" id="chk-bgm" checked />
         </label>
+        <div class="setting-track-row" id="bgm-track-row">
+          <span class="track-now" id="s-bgm-track">♪ Solace · Scott Joplin</span>
+          <button type="button" id="btn-bgm-next" class="btn btn-secondary btn-sm">Next Track</button>
+        </div>
         <label class="setting-toggle">
           <span id="s-sound-lbl">Sound Effects</span>
           <input type="checkbox" id="chk-sound" checked />
@@ -361,6 +365,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=20261227k"></script>
+  <script type="module" src="./js/app.js?v=20261227l"></script>
 </body>
 </html>

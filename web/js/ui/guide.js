@@ -13,8 +13,8 @@ import {
   getJokerCallCard,
   isPointCard,
   createCardElement,
-} from './cards-svg.js?v=20261227k';
-import { SUIT_NAMES, t } from '../i18n.js?v=20261227k';
+} from './cards-svg.js?v=20261227l';
+import { SUIT_NAMES, t } from '../i18n.js?v=20261227l';
 
 const GUIDE_TABS = {
   en: [
