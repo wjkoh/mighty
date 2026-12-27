@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Mighty (마이티) — Korean 5-Player Card Game with Go WebAssembly AI</title>
-  <meta name="description" content="Play South Korea's classic 5-player trick-taking card game Mighty (마이티) in your browser against Go WebAssembly PIMC AI bots, with an interactive 3-minute tutorial, visual rulebook, and English/Korean support." />
+  <title>Mighty (마이티) | 5-Player Korean Card Game</title>
+  <meta name="description" content="Play South Korea's classic 5-player trick-taking card game Mighty (마이티) in your browser against Go WebAssembly AI bots, with a 3-minute tutorial, visual guide, and English/Korean support." />
   <meta name="theme-color" content="#191c24" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
@@ -21,7 +21,7 @@
         </svg>
       </div>
       <h1>MIGHTY <span class="ko-accent">마이티</span></h1>
-      <p id="loading-text">Booting Go WebAssembly AI Engine…</p>
+      <p id="loading-text">Starting Go WebAssembly AI engine…</p>
       <div class="loading-bar"><span></span></div>
     </div>
   </div>
@@ -105,9 +105,9 @@
     <div class="playfield-col">
       <!-- Guided Tutorial Strip -->
       <div id="tutorial-banner" class="tutorial-banner hidden">
-        <span class="tut-pill" id="tut-pill">GUIDED TUTORIAL</span>
+        <span class="tut-pill" id="tut-pill">TUTORIAL</span>
         <p id="tut-message"></p>
-        <button type="button" id="btn-tut-exit" class="btn btn-sm btn-ghost">Exit</button>
+        <button type="button" id="btn-tut-exit" class="btn btn-sm btn-ghost">Exit Tutorial</button>
       </div>
 
       <!-- Main 5-Player Table Stage -->
@@ -142,7 +142,7 @@
         <!-- AI Coach Floating Bubble -->
         <aside id="coach-popover" class="coach-popover hidden">
           <div class="coach-head">
-            <strong id="coach-title">AI Coach Recommendation</strong>
+            <strong id="coach-title">AI Coach</strong>
             <span id="coach-winrate" class="coach-winrate hidden"></span>
             <button type="button" id="btn-coach-close" class="icon-close" aria-label="Close">×</button>
           </div>
@@ -183,7 +183,7 @@
   <div id="welcome-modal" class="modal-backdrop">
     <div class="modal-card modal-welcome">
       <div class="welcome-top">
-        <span class="welcome-eyebrow" id="w-eyebrow">SOUTH KOREA’S CLASSIC 5-PLAYER CARD GAME</span>
+        <span class="welcome-eyebrow" id="w-eyebrow">KOREA'S CLASSIC 5-PLAYER CARD GAME</span>
         <div class="welcome-lang-switch">
           <button type="button" class="pill-toggle active" data-set-lang="en">English</button>
           <button type="button" class="pill-toggle" data-set-lang="ko">한국어</button>
@@ -196,7 +196,7 @@
         </div>
         <div class="welcome-copy">
           <h2 id="w-title">Mighty</h2>
-          <p id="w-lead">Outbid the table, claim the 3-card kitty, choose a secret ally, and battle 2 vs. 3 for 20 point cards against honest Go WebAssembly AI bots.</p>
+          <p id="w-lead">Win the auction, exchange 3 kitty cards, call a secret ally, and battle 2 vs. 3 for 20 point cards against honest Go AI bots.</p>
           <div class="welcome-diff-row">
             <span id="w-diff-label">Bot Strength</span>
             <div class="segmented" id="welcome-diff-seg">
@@ -215,8 +215,8 @@
               <rect x="7" y="1" width="2" height="1" fill="#ffbe0b"/><rect x="5" y="2" width="6" height="1" fill="#ffbe0b"/><rect x="3" y="3" width="10" height="1" fill="#ffd166"/><rect x="1" y="4" width="14" height="2" fill="#ffbe0b"/><rect x="3" y="6" width="10" height="1" fill="#cc7a00"/><rect x="4" y="7" width="8" height="3" fill="#2c3345"/><rect x="5" y="10" width="6" height="1" fill="#2c3345"/><rect x="13" y="6" width="1" height="5" fill="#ffd166"/><rect x="12" y="11" width="3" height="2" fill="#fe5f55"/>
             </svg>
           </span>
-          <strong id="w-c1-title">3-Minute Guided Tutorial</strong>
-          <span id="w-c1-desc">Play a curated interactive hand step-by-step covering bidding, kitty burial, Friend reveal, Mighty, and Joker Call.</span>
+          <strong id="w-c1-title">3-Min Guided Tutorial</strong>
+          <span id="w-c1-desc">Learn bidding, kitty burial, Friend reveal, Mighty, and Joker Call in one guided hand.</span>
         </button>
         <button type="button" id="btn-start-quick" class="mode-card mode-primary">
           <span class="mode-ico" aria-hidden="true">
@@ -225,7 +225,7 @@
             </svg>
           </span>
           <strong id="w-c2-title">Jump into a Table</strong>
-          <span id="w-c2-desc">Play immediately against Mina, Junho, Sora, and Taehyun with live legality hints and an on-demand AI Coach.</span>
+          <span id="w-c2-desc">Play Mina, Junho, Sora, and Taehyun right away with legality hints and an on-demand AI Coach.</span>
         </button>
         <button type="button" id="btn-start-guide" class="mode-card mode-guide">
           <span class="mode-ico" aria-hidden="true">
@@ -234,7 +234,7 @@
             </svg>
           </span>
           <strong id="w-c3-title">Visual Rulebook</strong>
-          <span id="w-c3-desc">Explore the interactive Giruda card-power simulator, scoring rules, tactics, and English–Korean glossary.</span>
+          <span id="w-c3-desc">Test the live Giruda power simulator, scoring rules, core tactics, and English/Korean glossary.</span>
         </button>
       </div>
     </div>
@@ -244,7 +244,7 @@
   <div id="guide-modal" class="modal-backdrop">
     <div class="modal-card modal-guide">
       <div class="modal-header">
-        <h2 id="guide-modal-title">Mighty Interactive Guide</h2>
+        <h2 id="guide-modal-title">Mighty Visual Guide</h2>
         <button type="button" id="btn-guide-close" class="icon-close" aria-label="Close">×</button>
       </div>
       <nav id="guide-tabs" class="guide-tabs" role="tablist"></nav>
@@ -266,7 +266,7 @@
       </div>
       <div class="settings-list">
         <div class="setting-row">
-          <label id="s-diff-lbl">AI Bot Difficulty</label>
+          <label id="s-diff-lbl">Bot Strength</label>
           <div class="segmented" id="settings-diff-seg">
             <button type="button" data-diff="casual">Casual</button>
             <button type="button" data-diff="club">Club</button>
@@ -281,7 +281,7 @@
           </div>
         </div>
         <div class="setting-row">
-          <label id="s-speed-lbl">Bot Play Pace</label>
+          <label id="s-speed-lbl">Bot Pace</label>
           <div class="segmented" id="settings-speed-seg">
             <button type="button" data-speed="relaxed">Relaxed</button>
             <button type="button" data-speed="normal">Normal</button>
@@ -289,11 +289,11 @@
           </div>
         </div>
         <label class="setting-toggle">
-          <span id="s-4c-lbl">4-Color Suit Deck (♠ ♥ ♦ ♣)</span>
+          <span id="s-4c-lbl">4-Color Deck (♠ ♥ ♦ ♣)</span>
           <input type="checkbox" id="chk-four-color" />
         </label>
         <label class="setting-toggle">
-          <span id="s-badges-lbl">Card Helper Badges (Mighty, Trump, Points)</span>
+          <span id="s-badges-lbl">Card Badges (Mighty, Trump, Points)</span>
           <input type="checkbox" id="chk-badges" checked />
         </label>
         <label class="setting-toggle">
@@ -301,18 +301,18 @@
           <input type="checkbox" id="chk-hints" checked />
         </label>
         <label class="setting-toggle">
-          <span id="s-crt-lbl">Retro Arcade CRT Scanlines</span>
+          <span id="s-crt-lbl">CRT Scanlines</span>
           <input type="checkbox" id="chk-crt" />
         </label>
         <label class="setting-toggle">
-          <span id="s-sound-lbl">Table Sound Effects</span>
+          <span id="s-sound-lbl">Sound Effects</span>
           <input type="checkbox" id="chk-sound" checked />
         </label>
       </div>
       <div class="settings-footer">
-        <button type="button" id="btn-settings-tutorial" class="btn btn-gold">Play 3-Min Guided Tutorial</button>
-        <button type="button" id="btn-settings-new-hand" class="btn btn-secondary">Deal Fresh Hand</button>
-        <button type="button" id="btn-settings-reset" class="btn btn-ghost">Reset Match Scoreboard</button>
+        <button type="button" id="btn-settings-tutorial" class="btn btn-gold">Replay 3-Min Tutorial</button>
+        <button type="button" id="btn-settings-new-hand" class="btn btn-secondary">New Hand</button>
+        <button type="button" id="btn-settings-reset" class="btn btn-ghost">Reset Scores</button>
       </div>
       <div class="settings-meta">
         <a href="https://github.com/wjkoh/mighty" target="_blank" rel="noopener noreferrer" id="s-oss-link">Open-Source Go + WebAssembly · GitHub</a>

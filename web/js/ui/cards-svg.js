@@ -279,7 +279,7 @@ export function createCardElement(card, opts = {}) {
     : '';
   const ptDot =
     showBadges && isPt && !isMighty
-      ? `<span class="card-pt-dot" title="${lang === 'ko' ? '점수 카드 (1점)' : 'Point Card (1 pt)'}">★</span>`
+      ? `<span class="card-pt-dot" title="${lang === 'ko' ? '점수 카드 (1점)' : 'Point card (1 pt)'}">★</span>`
       : '';
   const foilSheen = `<span class="card-foil-sheen" aria-hidden="true"></span>`;
 
@@ -352,7 +352,7 @@ export function createCardElement(card, opts = {}) {
     ${newTag}
   `;
 
-  el.setAttribute('aria-label', `${rankLabel} of ${SUIT_SYMBOLS[s]}`);
+  el.setAttribute('aria-label', `${SUIT_SYMBOLS[s]}${rankLabel}`);
   if (size === 'hand' || size === 'trick') attachCardTilt(el);
   return el;
 }

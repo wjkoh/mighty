@@ -320,14 +320,16 @@ func ChooseBidAction(state *State, player int, diff Difficulty, rng *rand.Rand) 
 		}
 	}
 
-	curAmt := MinSuitedBid
-	if state.HighestBid != nil {
-		curAmt = state.HighestBid.Amount
+	if state.HighestBid == nil {
+		return BidDecision{
+			Action:    BidAction{Type: "pass"},
+			ReasonKey: "coach_bid_pass_open",
+		}
 	}
 	return BidDecision{
 		Action:       BidAction{Type: "pass"},
 		ReasonKey:    "coach_bid_pass",
-		ReasonParams: map[string]any{"current": curAmt},
+		ReasonParams: map[string]any{"current": state.HighestBid.Amount},
 	}
 }
 
@@ -1385,7 +1387,12 @@ func annotatePlayDecision(state *State, player int, mv PlayMove, belief *BeliefS
 			key = "coach_play_mighty_win"
 		}
 	case c.IsJoker():
-		if isLeader {
+		jokerHasPower := state.TrickNumber >= 2 && state.TrickNumber <= TotalTricks-1 && !state.TrickJokerCallActive
+		if state.TrickJokerCallActive {
+			key = "coach_play_joker_forced_call"
+		} else if !jokerHasPower {
+			key = "coach_play_dump_trash"
+		} else if isLeader {
 			key = "coach_play_joker_lead"
 		} else {
 			key = "coach_play_joker_win"

@@ -19,7 +19,7 @@ import {
   createCardElement,
 } from './ui/cards-svg.js';
 import { GuideController, renderCardTracker } from './ui/guide.js';
-import { STRINGS, SUIT_NAMES, BOT_NAMES, t } from './i18n.js';
+import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js';
 
 const STORAGE_KEY = 'mighty_prefs_v1';
 const SEAT_AVATARS = [
@@ -106,6 +106,7 @@ class MightyApp {
 
     this.tutorialMode = false;
     this.botBusy = false;
+    this.redealPending = false;
     this.trickFreeze = null; // Frozen completed trick snapshot while animating sweep
     this.runToken = 0; // Incremented on reset/new-hand to cancel stale async bot sleeps
 
@@ -130,6 +131,11 @@ class MightyApp {
         getLang: () => this.prefs.lang,
         getFourColor: () => this.prefs.fourColor,
         onStartTutorial: () => this.startTutorial(),
+        onClose: () => {
+          if (!document.getElementById('welcome-modal').classList.contains('open')) {
+            this.advanceBotsIfNeeded();
+          }
+        },
       }
     );
 
@@ -238,6 +244,8 @@ class MightyApp {
       this.advanceBotsIfNeeded();
     });
     document.getElementById('btn-start-guide').addEventListener('click', () => {
+      this.prefs.hasVisited = true;
+      this.savePrefs();
       this.closeModal('welcome-modal');
       this.guide.open('basics');
     });
@@ -306,12 +314,14 @@ class MightyApp {
     });
 
     // Close modals when clicking backdrop (except welcome on first visit)
-    for (const id of ['guide-modal', 'settings-modal']) {
-      const el = document.getElementById(id);
-      el.addEventListener('click', (e) => {
-        if (e.target === el) this.closeModal(id);
-      });
-    }
+    const guideEl = document.getElementById('guide-modal');
+    guideEl.addEventListener('click', (e) => {
+      if (e.target === guideEl) this.guide.close();
+    });
+    const settingsEl = document.getElementById('settings-modal');
+    settingsEl.addEventListener('click', (e) => {
+      if (e.target === settingsEl) this.closeModal('settings-modal');
+    });
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         this.guide.close();
@@ -333,8 +343,12 @@ class MightyApp {
     this.prefs.lang = lang === 'ko' ? 'ko' : 'en';
     document.documentElement.lang = this.prefs.lang;
     this.savePrefs();
+    this.hideCoach();
     this.applyPrefsToUI();
     if (this.guide.isOpen()) this.guide.render();
+    if (document.getElementById('result-modal').classList.contains('open')) {
+      this.renderResultModal();
+    }
     this.render();
   }
 
@@ -343,14 +357,24 @@ class MightyApp {
     sound.setMuted(!this.prefs.soundOn);
     this.tableGL.setCrt(!!this.prefs.crtOn);
 
-    // HUD labels
+    // Loading & HUD labels
+    document.getElementById('loading-text').textContent = t(L, 'loadingWasm');
+    document.getElementById('btn-brand').title = t(L, 'titleBrand');
     document.getElementById('lbl-coach').textContent = t(L, 'btnCoach');
     document.getElementById('lbl-tracker').textContent = t(L, 'btnTracker');
     document.getElementById('lbl-guide').textContent = t(L, 'btnGuide');
-    document.getElementById('btn-lang').textContent = L === 'en' ? '한국어' : 'English';
+    const langBtn = document.getElementById('btn-lang');
+    langBtn.textContent = L === 'en' ? '한국어' : 'English';
+    langBtn.title = t(L, 'titleLang');
     const icoSoundOn = `<svg class="px-svg" viewBox="0 0 14 14" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="5" width="3" height="4" fill="currentColor"/><rect x="4" y="4" width="1" height="6" fill="currentColor"/><rect x="5" y="3" width="1" height="8" fill="currentColor"/><rect x="6" y="2" width="2" height="10" fill="currentColor"/><rect x="9" y="5" width="1" height="4" fill="currentColor"/><rect x="11" y="3" width="1" height="2" fill="currentColor"/><rect x="12" y="5" width="1" height="4" fill="currentColor"/><rect x="11" y="9" width="1" height="2" fill="currentColor"/></svg>`;
     const icoSoundOff = `<svg class="px-svg" viewBox="0 0 14 14" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="5" width="3" height="4" fill="currentColor"/><rect x="4" y="4" width="1" height="6" fill="currentColor"/><rect x="5" y="3" width="1" height="8" fill="currentColor"/><rect x="6" y="2" width="2" height="10" fill="currentColor"/><rect x="9" y="5" width="1" height="1" fill="#fe5f55"/><rect x="10" y="6" width="1" height="2" fill="#fe5f55"/><rect x="11" y="5" width="1" height="1" fill="#fe5f55"/><rect x="9" y="8" width="1" height="1" fill="#fe5f55"/><rect x="11" y="8" width="1" height="1" fill="#fe5f55"/></svg>`;
-    document.getElementById('btn-mute').innerHTML = this.prefs.soundOn ? icoSoundOn : icoSoundOff;
+    const muteBtn = document.getElementById('btn-mute');
+    muteBtn.innerHTML = this.prefs.soundOn ? icoSoundOn : icoSoundOff;
+    muteBtn.title = t(L, 'titleSound');
+    muteBtn.setAttribute('aria-label', t(L, 'titleSound'));
+    const settingsBtn = document.getElementById('btn-settings');
+    settingsBtn.title = t(L, 'titleSettings');
+    settingsBtn.setAttribute('aria-label', t(L, 'titleSettings'));
 
     // Welcome text
     document.getElementById('w-eyebrow').textContent = t(L, 'welcomeEyebrow');
@@ -404,10 +428,13 @@ class MightyApp {
     document.getElementById('chk-hints').checked = this.prefs.showHints;
     document.getElementById('chk-crt').checked = !!this.prefs.crtOn;
     document.getElementById('chk-sound').checked = this.prefs.soundOn;
-    document.getElementById('guide-modal-title').textContent =
-      L === 'ko' ? '마이티 인터랙티브 규칙 가이드' : 'Mighty Interactive Guide';
+    document.getElementById('guide-modal-title').textContent = t(L, 'guideModalTitle');
     document.getElementById('tut-pill').textContent = t(L, 'tutBadge');
     document.getElementById('btn-tut-exit').textContent = t(L, 'tutExit');
+    const closeLbl = t(L, 'btnClose');
+    for (const id of ['btn-guide-close', 'btn-settings-close', 'btn-coach-close']) {
+      document.getElementById(id)?.setAttribute('aria-label', closeLbl);
+    }
   }
 
   toggleTracker() {
@@ -433,6 +460,8 @@ class MightyApp {
   clearBanner() {
     clearTimeout(this.bannerTimer);
     document.getElementById('table-banner').classList.add('hidden');
+    const layer = document.getElementById('impact-layer');
+    if (layer) layer.innerHTML = '';
   }
 
   triggerScreenShake(size = 'sm') {
@@ -486,6 +515,7 @@ class MightyApp {
   async startNewRound({ silent = false, pauseBots = false } = {}) {
     this.runToken++;
     this.botBusy = false;
+    this.redealPending = false;
     this.trickFreeze = null;
     this.seatBubbles = ['', '', '', '', ''];
     this.kittySelected.clear();
@@ -516,6 +546,7 @@ class MightyApp {
     this.runToken++;
     this.tutorialMode = true;
     this.botBusy = false;
+    this.redealPending = false;
     this.trickFreeze = null;
     this.seatBubbles = ['', '', '', '', ''];
     this.kittySelected.clear();
@@ -572,7 +603,7 @@ class MightyApp {
 
   // ==================== HUMAN ACTIONS ====================
   async submitHumanBid(action) {
-    if (this.botBusy || !this.state || this.state.phase !== 'bidding' || this.state.currentPlayer !== 0) return;
+    if (this.botBusy || this.redealPending || !this.state || this.state.phase !== 'bidding' || this.state.currentPlayer !== 0) return;
     this.hideCoach();
     sound.bidClick();
 
@@ -585,11 +616,12 @@ class MightyApp {
     await this.handleBidTransition(resp, 0, action);
   }
 
-  async handleBidTransition(resp, actor, action) {
+  async handleBidTransition(resp, actor, action, { deferBotAdvance = false } = {}) {
     const L = this.prefs.lang;
     const name = BOT_NAMES[L][actor];
 
     if (resp.redealReason) {
+      this.redealPending = true;
       this.ingestResponse(resp);
       const msg =
         resp.redealReason === 'deal_miss'
@@ -600,6 +632,7 @@ class MightyApp {
       const tok = this.runToken;
       await this.sleep(1600);
       if (tok !== this.runToken) return;
+      this.redealPending = false;
       await this.startNewRound();
       return;
     }
@@ -636,7 +669,9 @@ class MightyApp {
     }
 
     this.render();
-    this.advanceBotsIfNeeded();
+    if (!deferBotAdvance) {
+      this.advanceBotsIfNeeded();
+    }
   }
 
   toggleKittyCard(card) {
@@ -700,7 +735,7 @@ class MightyApp {
   }
 
   handleHumanCardClick(card) {
-    if (!this.state || this.botBusy || this.trickFreeze) return;
+    if (!this.state || this.botBusy || this.trickFreeze || this.redealPending) return;
 
     if (this.state.phase === 'kitty' && this.state.declarer === 0) {
       this.toggleKittyCard(card);
@@ -742,19 +777,20 @@ class MightyApp {
     this.executePlayMove(0, { card, jokerSuit: -1, jokerCall: false });
   }
 
-  async executePlayMove(player, move) {
+  async executePlayMove(player, move, { deferBotAdvance = false } = {}) {
     this.pendingJokerCard = null;
     this.pendingJokerCallCard = null;
     if (player === 0) this.hideCoach();
 
+    const tok = this.runToken;
     const prevTrickLen = (this.state.currentTrick || []).length;
-    const prevTrickNo = this.state.trickNumber;
     const resp = await this.engine.call({
       op: 'applyPlay',
       state: this.state,
       player,
       move,
     });
+    if (tok !== this.runToken) return;
 
     const nextState = resp.state;
     const ev = nextState.lastEvent;
@@ -814,7 +850,6 @@ class MightyApp {
       this.ingestResponse(resp);
       this.render();
 
-      const tok = this.runToken;
       const pace = PACE_MS[this.prefs.speed] || PACE_MS.normal;
       await this.sleep(pace.trickPause);
       if (tok !== this.runToken) return;
@@ -823,13 +858,19 @@ class MightyApp {
       const [wx, wy] = SEAT_GL_COORDS[completed.winner] || [0.5, 0.5];
       this.tableGL.triggerEffect('trick_win', wx, wy);
       if (completed.points > 0) {
-        const ptsText = `+${completed.points} ${L === 'ko' ? '점!' : 'PTS!'}`;
+        const ptsText =
+          L === 'ko'
+            ? `+${completed.points}점!`
+            : `+${completed.points} ${completed.points === 1 ? 'PT!' : 'PTS!'}`;
         this.spawnImpactPopup(ptsText, 'pts', 50, 48);
         const winnerIsRuling =
           completed.winner === this.state.declarer ||
           (this.state.friendRevealed && completed.winner === this.state.friendPlayer);
         this.pulseScoreTile(winnerIsRuling ? 'tile-ruling' : 'tile-opp');
-        this.seatBubbles[completed.winner] = `+${completed.points} ${L === 'ko' ? '점' : 'pts'}`;
+        this.seatBubbles[completed.winner] =
+          L === 'ko'
+            ? `+${completed.points}점`
+            : `+${completed.points} ${completed.points === 1 ? 'pt' : 'pts'}`;
         setTimeout(() => {
           if (tok === this.runToken) {
             this.seatBubbles[completed.winner] = '';
@@ -845,18 +886,22 @@ class MightyApp {
         this.handleRoundEnd();
         return;
       }
-      this.advanceBotsIfNeeded();
+      if (!deferBotAdvance) {
+        this.advanceBotsIfNeeded();
+      }
       return;
     }
 
     this.ingestResponse(resp);
     this.render();
-    this.advanceBotsIfNeeded();
+    if (!deferBotAdvance) {
+      this.advanceBotsIfNeeded();
+    }
   }
 
   // ==================== AUTOMATED BOT LOOP (IN GO WASM WORKER) ====================
   async advanceBotsIfNeeded() {
-    if (this.botBusy || !this.state || this.trickFreeze) return;
+    if (this.botBusy || !this.state || this.trickFreeze || this.redealPending) return;
     if (this.state.phase === 'round_end') return;
     if (this.state.currentPlayer === 0) return;
 
@@ -870,7 +915,8 @@ class MightyApp {
         this.state &&
         this.state.phase !== 'round_end' &&
         this.state.currentPlayer !== 0 &&
-        !this.trickFreeze
+        !this.trickFreeze &&
+        !this.redealPending
       ) {
         const p = this.state.currentPlayer;
         this.render(); // Show active highlight + "thinking..." hint
@@ -903,9 +949,9 @@ class MightyApp {
             bid: action,
           });
           if (tok !== this.runToken) return;
-          this.botBusy = false;
-          await this.handleBidTransition(resp, p, action);
-          return;
+          await this.handleBidTransition(resp, p, action, { deferBotAdvance: true });
+          if (tok !== this.runToken) return;
+          continue;
         }
 
         if (this.state.phase === 'kitty') {
@@ -939,9 +985,9 @@ class MightyApp {
 
         if (this.state.phase === 'playing') {
           const mv = dec.play.move;
-          this.botBusy = false;
-          await this.executePlayMove(p, mv);
-          return;
+          await this.executePlayMove(p, mv, { deferBotAdvance: true });
+          if (tok !== this.runToken) return;
+          continue;
         }
       }
     } finally {
@@ -979,7 +1025,11 @@ class MightyApp {
           this.renderPhasePanel();
         }
       } else if (dec.phase === 'kitty' && dec.kitty) {
-        text = t(L, dec.kitty.reasonKey, dec.kitty.reasonParams || {});
+        const kKey =
+          dec.kitty.reasonKey === 'coach_kitty_bank' && dec.kitty.bankedPoints === 1
+            ? 'coach_kitty_bank_one'
+            : dec.kitty.reasonKey;
+        text = t(L, kKey, dec.kitty.reasonParams || {});
         for (const c of dec.kitty.discards) this.coachHighlightCards.add(c);
         this.renderPlayerHand();
       } else if (dec.phase === 'friend' && dec.friend) {
@@ -1029,6 +1079,14 @@ class MightyApp {
       sound.roundLose();
     }
 
+    this.renderResultModal();
+    this.openModal('result-modal');
+  }
+
+  renderResultModal() {
+    const res = this.state?.result;
+    if (!res) return;
+    const humanDelta = res.deltas[0];
     const L = this.prefs.lang;
     const card = document.getElementById('result-card');
     const tagsHtml = (res.multiplierTags || [])
@@ -1037,7 +1095,7 @@ class MightyApp {
 
     const rowsHtml = [0, 1, 2, 3, 4]
       .map((p) => {
-        let role = L === 'ko' ? '야당' : 'Opposition';
+        let role = t(L, 'oppTeam');
         if (p === res.declarer) role = t(L, 'roleDeclarer');
         else if (p === res.friend) role = t(L, 'roleFriend');
         const d = res.deltas[p];
@@ -1059,6 +1117,8 @@ class MightyApp {
       .map((c) => formatCardText(c, L))
       .join(' · ');
 
+    const breakdownKey = res.friend >= 0 ? 'resultBreakdown' : 'resultBreakdownSolo';
+
     card.innerHTML = `
       <div class="result-hero ${humanDelta >= 0 ? 'won' : 'lost'}">
         <h2>${res.rulingWon ? t(L, 'resultRulingWon') : t(L, 'resultOppWon')}</h2>
@@ -1067,7 +1127,7 @@ class MightyApp {
           contract: res.contract,
           opp: res.oppositionPoints,
         })}</p>
-        <div class="result-breakdown">${t(L, 'resultBreakdown', {
+        <div class="result-breakdown">${t(L, breakdownKey, {
           d: res.declarerTrickPts,
           f: res.friendTrickPts,
           k: res.kittyPts,
@@ -1082,7 +1142,7 @@ class MightyApp {
       </div>
 
       <div class="result-kitty-reveal">
-        <span>${L === 'ko' ? '주공이 버린 바닥패:' : 'Buried Kitty Cards:'}</span>
+        <span>${t(L, 'resultKittyLabel')}</span>
         <strong>${kittyStr}</strong>
       </div>
 
@@ -1115,8 +1175,6 @@ class MightyApp {
     card.querySelector('#btn-res-guide').addEventListener('click', () => {
       this.guide.open('flow');
     });
-
-    this.openModal('result-modal');
   }
 
   // ==================== MASTER RENDER PIPELINE ====================
@@ -1176,7 +1234,7 @@ class MightyApp {
     if (s.phase === 'playing' || s.phase === 'round_end') {
       gauge.classList.remove('hidden');
       const rulingDisplay =
-        s.declarer === 0
+        s.declarer === 0 || s.phase === 'round_end'
           ? this.progress.rulingPublic + this.progress.kittyPoints
           : this.progress.rulingPublic;
       const oppDisplay = this.progress.oppositionPublic;
@@ -1401,7 +1459,7 @@ class MightyApp {
       }
       if (best) return best.player;
     }
-    return plays[0].player;
+    return plays.find((pl) => pl.card !== JOKER_ID)?.player ?? plays[0].player;
   }
 
   renderPhasePanel() {
@@ -1415,7 +1473,7 @@ class MightyApp {
       const trick1 = s.trickNumber === 1 && s.giruda !== SUIT_NO_TRUMP;
       const legalSuits = [0, 1, 2, 3].filter((su) => !(trick1 && su === s.giruda));
       panel.innerHTML = `
-        <h3>${L === 'ko' ? '조커 선공 — 무늬 지정' : 'Joker Lead — Declare Suit'}</h3>
+        <h3>${t(L, 'jokerLeadTitle')}</h3>
         <p class="phase-desc">${t(L, 'jokerLeadPrompt')}${trick1 ? `<br/><em>${t(L, 'jokerLeadTrick1Note')}</em>` : ''}</p>
         <div class="suit-picker" style="grid-template-columns:repeat(${legalSuits.length},1fr)">
           ${legalSuits
@@ -1429,7 +1487,7 @@ class MightyApp {
             .join('')}
         </div>
         <div class="panel-actions">
-          <button type="button" class="btn btn-ghost" id="btn-cancel-sub">${t(L, 'btnClose')}</button>
+          <button type="button" class="btn btn-ghost" id="btn-cancel-sub">${t(L, 'btnCancel')}</button>
         </div>
       `;
       panel.querySelectorAll('[data-joker-suit]').forEach((b) => {
@@ -1450,12 +1508,12 @@ class MightyApp {
       panel.classList.remove('hidden');
       const c = this.pendingJokerCallCard;
       panel.innerHTML = `
-        <h3>${L === 'ko' ? '조커콜 발동 확인' : 'Activate Joker Call?'}</h3>
+        <h3>${t(L, 'jokerCallTitle')}</h3>
         <p class="phase-desc">${t(L, 'jokerCallPrompt', { card: c })}</p>
         <div class="panel-actions">
           <button type="button" class="btn btn-danger" id="btn-jc-yes">${t(L, 'jokerCallYes')}</button>
           <button type="button" class="btn btn-secondary" id="btn-jc-no">${t(L, 'jokerCallNo')}</button>
-          <button type="button" class="btn btn-ghost" id="btn-jc-cancel">${t(L, 'btnClose')}</button>
+          <button type="button" class="btn btn-ghost" id="btn-jc-cancel">${t(L, 'btnCancel')}</button>
         </div>
       `;
       panel.querySelector('#btn-jc-yes').addEventListener('click', () =>
@@ -1764,7 +1822,13 @@ class MightyApp {
     let msg = '';
 
     if (this.trickFreeze) {
-      msg = t(L, 'bannerTrickWon', {
+      const wonKey =
+        this.trickFreeze.points === 0
+          ? 'bannerTrickWonZero'
+          : this.trickFreeze.points === 1
+          ? 'bannerTrickWonOne'
+          : 'bannerTrickWon';
+      msg = t(L, wonKey, {
         name: BOT_NAMES[L][this.trickFreeze.winner],
         n: this.trickFreeze.trickNumber,
         pts: this.trickFreeze.points,
@@ -1779,6 +1843,7 @@ class MightyApp {
       msg = t(L, 'hintYourTurnFriend');
     } else if (s.phase === 'playing' && s.currentPlayer === 0) {
       const isLeader = (s.currentTrick || []).length === 0;
+      const hand0 = s.hands[0] || [];
       const mighty = getMightyCard(s.giruda);
       const jc = getJokerCallCard(s.giruda);
       if (s.trickNumber === 10) {
@@ -1786,16 +1851,21 @@ class MightyApp {
       } else if (isLeader && s.trickNumber === 1 && s.giruda !== SUIT_NO_TRUMP) {
         msg = t(L, 'hintTrick1Lead', { giruda: s.giruda });
       } else if (isLeader) {
-        msg = t(L, 'hintYourLead', { jokerCall: formatCardText(jc, L) });
-      } else if (s.trickJokerCallActive && (s.hands[0] || []).includes(JOKER_ID)) {
+        const canHuntJoker = s.trickNumber >= 2 && s.trickNumber <= 9 && hand0.includes(jc);
+        msg = canHuntJoker
+          ? t(L, 'hintYourLead', { jokerCall: formatCardText(jc, L) })
+          : t(L, 'hintYourLeadPlain');
+      } else if (s.trickJokerCallActive && hand0.includes(JOKER_ID)) {
         msg = t(L, 'hintFollowJokerCall');
       } else {
         const ls = s.trickLeadSuit;
-        const hasFollow = (s.hands[0] || []).some(
+        const hasFollow = hand0.some(
           (c) => c !== JOKER_ID && c !== mighty && cardSuit(c) === ls
         );
         if (hasFollow) {
           msg = t(L, 'hintFollowSuit', { suit: ls, mighty: formatCardText(mighty, L) });
+        } else if (s.giruda === SUIT_NO_TRUMP) {
+          msg = t(L, 'hintFollowVoidNT', { suit: ls });
         } else {
           msg = t(L, 'hintFollowVoid', { suit: ls, giruda: s.giruda });
         }

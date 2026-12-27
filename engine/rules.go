@@ -295,12 +295,13 @@ func NewRound(dealer, roundNumber int, cumulative [5]int, rng *rand.Rand, custom
 		deck = ShuffleDeck(rng)
 	}
 
+	d := ((dealer % NumPlayers) + NumPlayers) % NumPlayers
 	s := &State{
 		RoundNumber:            roundNumber,
-		Dealer:                 dealer % NumPlayers,
+		Dealer:                 d,
 		CumulativeScores:       cumulative,
 		Phase:                  PhaseBidding,
-		CurrentPlayer:          (dealer + 1) % NumPlayers,
+		CurrentPlayer:          (d + 1) % NumPlayers,
 		Declarer:               -1,
 		Giruda:                 SuitNoTrump,
 		FriendPlayer:           -1,

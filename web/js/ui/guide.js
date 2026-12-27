@@ -34,13 +34,14 @@ const GUIDE_TABS = {
 };
 
 export class GuideController {
-  constructor(modalEl, bodyEl, tabsEl, { getLang, getFourColor, onStartTutorial }) {
+  constructor(modalEl, bodyEl, tabsEl, { getLang, getFourColor, onStartTutorial, onClose }) {
     this.modalEl = modalEl;
     this.bodyEl = bodyEl;
     this.tabsEl = tabsEl;
     this.getLang = getLang;
     this.getFourColor = getFourColor;
     this.onStartTutorial = onStartTutorial;
+    this.onClose = onClose;
     this.activeTab = 'basics';
     this.simGiruda = SUIT_HEARTS;
   }
@@ -52,7 +53,9 @@ export class GuideController {
   }
 
   close() {
+    const wasOpen = this.modalEl.classList.contains('open');
     this.modalEl.classList.remove('open');
+    if (wasOpen && this.onClose) this.onClose();
   }
 
   isOpen() {
@@ -104,44 +107,44 @@ export class GuideController {
     wrap.innerHTML = isKo
       ? `
         <h3>마이티란 무엇인가요?</h3>
-        <p>마이티(Mighty)는 대한민국 대학가에서 탄생해 가장 사랑받는 <strong>5인용 트릭 테이킹 전략 카드게임</strong>입니다. 매 판 경매로 뽑힌 <strong>주공(Declarer)</strong>이 몰래 <strong>프렌드(Friend)</strong> 한 명을 지목해 <strong>여당 2명 대 야당 3명</strong>의 숨 막히는 심리전을 펼칩니다.</p>
+        <p>마이티는 대한민국에서 가장 널리 즐기는 <strong>5인용 트릭 테이킹 전략 카드게임</strong>입니다. 매 판 경매로 뽑힌 <strong>주공</strong>이 바닥패 3장을 정리하고 숨은 <strong>프렌드</strong>를 지목해 <strong>여당 2명 대 야당 3명</strong>으로 맞붙습니다.</p>
         <div class="guide-grid-2">
           <div class="guide-box accent-gold">
-            <h4>여당 (2명: 주공 + 숨은 프렌드)</h4>
-            <p>주공이 공약한 개수(보통 13~17장) 이상의 점수 카드를 확보하면 승리합니다. 프렌드는 지목된 카드를 내기 전까지 정체가 비공개입니다.</p>
+            <h4>여당 (주공 + 숨은 프렌드)</h4>
+            <p>공약한 점수 카드(보통 13~17장) 이상을 확보하면 승리합니다. 지목된 카드가 나올 때까지 프렌드의 정체는 비밀입니다.</p>
           </div>
           <div class="guide-box accent-jade">
-            <h4>야당 (3명: 수비 팀)</h4>
-            <p>누가 프렌드인지 추리하며 협력해 여당이 공약을 채우지 못하게 막으면 승리합니다. 여당을 9점 이하로 묶으면 <strong>백런(×2)</strong> 보너스를 얻습니다.</p>
+            <h4>야당 (수비 3명)</h4>
+            <p>프렌드를 추리하며 협력해 여당의 공약을 저지하면 승리합니다. 여당을 9점 이하로 막으면 <strong>백런(×2)</strong> 보너스를 얻습니다.</p>
           </div>
         </div>
         <h3>점수 카드 20장 vs 0점 카드</h3>
-        <p>덱은 일반 52장 + 조커 1장 = <strong>총 53장</strong>입니다. 오직 각 무늬의 <strong>10, J, Q, K, A</strong>만 1점씩(총 20점) 계산됩니다. <strong>2~9와 조커는 0점</strong>입니다!</p>
+        <p>일반 52장과 조커 1장을 합쳐 <strong>총 53장</strong>을 씁니다. 각 무늬의 <strong>10, J, Q, K, A</strong>만 1점씩(총 20점) 계산하며, <strong>2~9와 조커는 0점</strong>입니다.</p>
         <div class="guide-card-strip" id="guide-pts-strip"></div>
         <div class="guide-cta-bar">
-          <span>글로 읽는 것보다 한 판 직접 해보는 게 가장 빠릅니다.</span>
-          <button type="button" class="btn btn-gold" id="guide-launch-tut">3분 인터랙티브 튜토리얼 시작</button>
+          <span>직접 한 판 해보면 규칙이 가장 빨리 익혀집니다.</span>
+          <button type="button" class="btn btn-gold" id="guide-launch-tut">3분 튜토리얼 시작</button>
         </div>
       `
       : `
         <h3>What Is Mighty?</h3>
-        <p>Mighty (마이티) is South Korea's iconic <strong>5-player trick-taking card game</strong>. Each hand starts with an auction to become the <strong>Declarer</strong>, who absorbs a 3-card Kitty and secretly names a <strong>Friend</strong>—creating a hidden <strong>2 vs. 3</strong> battle of deduction and card play.</p>
+        <p>Mighty is South Korea's classic <strong>5-player trick-taking card game</strong>. Each round opens with an auction to become the <strong>Declarer</strong>, who exchanges 3 kitty cards and calls a hidden <strong>Friend</strong> for a tense <strong>2 vs. 3</strong> battle.</p>
         <div class="guide-grid-2">
           <div class="guide-box accent-gold">
-            <h4>Ruling Party (2 Players: Declarer + Secret Friend)</h4>
-            <p>Wins by capturing at least the Declarer's bid (13–20 point cards). The Friend stays hidden until their called card hits the table.</p>
+            <h4>Ruling Party (Declarer + Secret Friend)</h4>
+            <p>Wins by capturing at least the bid (13–20 point cards). The Friend stays hidden until their called card hits the table.</p>
           </div>
           <div class="guide-box accent-jade">
             <h4>Opposition (3 Defenders)</h4>
-            <p>Wins by holding the Ruling Party below their bid while deducing who the hidden Friend is. Holding them to 9 or fewer points scores a <strong>Back-Run (×2)</strong>.</p>
+            <p>Wins by holding the Ruling Party below their bid while deducing the hidden Friend. Holding them to 9 or fewer points scores a <strong>Back-Run (×2)</strong>.</p>
           </div>
         </div>
-        <h3>The 20 Point Cards vs. Zero-Point Cards</h3>
-        <p>Mighty uses <strong>53 cards</strong> (52 standard + 1 Joker). Only <strong>10, J, Q, K, and A</strong> of each suit are worth 1 point each (20 total). Cards <strong>2–9 and the Joker are worth 0 points</strong>.</p>
+        <h3>20 Point Cards vs. Zero-Point Cards</h3>
+        <p>Mighty uses <strong>53 cards</strong> (52 standard plus 1 Joker). Only <strong>10, J, Q, K, and A</strong> of each suit score 1 point each (20 total). Cards <strong>2–9 and the Joker score 0 points</strong>.</p>
         <div class="guide-card-strip" id="guide-pts-strip"></div>
         <div class="guide-cta-bar">
-          <span>Fastest way to learn? Play our curated 3-minute interactive practice hand.</span>
-          <button type="button" class="btn btn-gold" id="guide-launch-tut">Launch 3-Min Tutorial</button>
+          <span>Fastest way to learn: play one curated 3-minute practice hand.</span>
+          <button type="button" class="btn btn-gold" id="guide-launch-tut">Start 3-Min Tutorial</button>
         </div>
       `;
 
@@ -192,29 +195,29 @@ export class GuideController {
     const wrap = document.createElement('div');
     wrap.className = 'guide-section';
     wrap.innerHTML = `
-      <h3>${isKo ? '인터랙티브 기루다 서열 시뮬레이터' : 'Interactive Giruda Power Simulator'}</h3>
+      <h3>${isKo ? '기루다 서열 시뮬레이터' : 'Giruda Power Simulator'}</h3>
       <p>${
         isKo
-          ? '아래에서 기루다(으뜸 무늬)를 눌러 보세요. 스페이드가 기루다면 마이티가 ♦A로, 클로버가 기루다면 조커콜이 ♠3으로 자동 변경됩니다!'
-          : 'Click any Giruda (trump suit) below to watch the active Mighty card, Joker Call card, and full winning hierarchy shift live.'
+          ? '기루다를 눌러 카드 서열 변화를 확인하세요. 스페이드 기루다에서는 마이티가 ♦A로, 클로버 기루다에서는 조커콜이 ♠3으로 바뀝니다.'
+          : 'Select any Giruda below to see Mighty, Joker Call, and the winning order update live.'
       }</p>
       <div class="sim-suit-bar" id="sim-suit-bar"></div>
       <div class="power-ladder" id="power-ladder"></div>
       <div class="guide-grid-2" style="margin-top:16px">
         <div class="guide-box accent-crimson">
-          <h4>${isKo ? '조커콜 (Joker Call)' : 'Joker Call (The Joker Hunter)'}</h4>
+          <h4>${isKo ? '조커콜 규칙' : 'Joker Call'}</h4>
           <p>${
             isKo
-              ? '2~9턴에 조커콜 카드(기본 ♣3, 클로버 기루다 시 ♠3)로 <strong>선공</strong>하며 조커콜을 선언하면, 조커 보유자는 <strong>반드시 조커를 내야 하며 조커의 힘이 0</strong>이 됩니다. (단, 마이티를 함께 들고 있다면 마이티로 피할 수 있습니다!)'
-              : 'When led on <strong>Tricks 2–9</strong> (default ♣3, or ♠3 when Clubs is Giruda) and activated, the Joker holder <strong>must play the Joker with 0 power</strong>—unless they play Mighty instead.'
+              ? '2~9턴에 조커콜 카드(기본 ♣3, 클로버 기루다 시 ♠3)로 <strong>선공</strong>하며 발동하면, 조커 보유자는 <strong>힘이 0인 조커를 반드시 내야 합니다.</strong> 단, 마이티가 있다면 마이티로 피할 수 있습니다.'
+              : 'Lead the Joker Call card (♣3 normally, or ♠3 in Clubs) on <strong>Tricks 2–9</strong> and activate it to force out the Joker with <strong>0 power</strong>. Only Mighty can bypass this call.'
           }</p>
         </div>
         <div class="guide-box accent-violet">
-          <h4>${isKo ? '조커 & 초구·막구 특별 규칙' : 'Joker & First/Last Trick Rules'}</h4>
+          <h4>${isKo ? '조커와 초구, 막구 규칙' : 'Joker, First Trick & Last Trick'}</h4>
           <p>${
             isKo
-              ? '조커는 언제든 무늬를 무시하고 낼 수 있고, 선공 시 원하는 무늬를 지정합니다. 단 <strong>1턴(초구)과 10턴(막구)에는 조커의 힘이 없습니다.</strong> 또한 주공은 1턴에 기루다로 선공할 수 없습니다.'
-              : 'The Joker ignores follow-suit rules and declares any follow-suit when led. However, the Joker has <strong>0 power on Trick 1 and Trick 10</strong>. Also, Declarer cannot lead Giruda on Trick 1.'
+              ? '조커는 무늬를 무시하고 낼 수 있고, 선공할 때 원하는 무늬를 지정합니다. 단 <strong>1턴(초구)과 10턴(막구)에는 힘이 0</strong>입니다. 주공은 1턴에 기루다로 선공할 수 없습니다.'
+              : 'The Joker ignores follow-suit rules and chooses the led suit when led. However, it has <strong>0 power on Tricks 1 and 10</strong>, and Declarer cannot lead Giruda on Trick 1.'
           }</p>
         </div>
       </div>
@@ -318,42 +321,42 @@ export class GuideController {
       ? `
         <h3>한 라운드 진행 순서</h3>
         <ol class="guide-steps">
-          <li><strong>분배 & 딜 미스:</strong> 5명에게 10장씩 나누고 3장은 바닥패로 둡니다. 조커가 없고 ♠A 제외 점수 카드가 1장 이하라면 <em>딜 미스</em>로 재분배를 요구할 수 있습니다.</li>
-          <li><strong>공약 경매(비딩):</strong> 기루다 최소 13장, 노기루다 최소 12장부터 경쟁합니다. 서열은 <code>12 NT &lt; 13 무늬 &lt; 13 NT &lt; 14 무늬 …</code> 순이며, 한 번 패스하면 해당 경매에 다시 참여할 수 없습니다.</li>
-          <li><strong>바닥패 교환 & 기루다 변경:</strong> 최고 공약자(주공)가 바닥패 3장을 가져가 13장 중 3장을 비공개로 버립니다. <strong>버린 점수 카드도 여당 점수로 합산됩니다!</strong> 바닥패를 본 뒤 다른 무늬로 기루다를 바꾸려면 공약을 +2(노기루다는 +1) 올려야 합니다.</li>
-          <li><strong>프렌드 지목:</strong> 주공이 특정 카드(보통 마이티·조커·기루다 A), 초구 프렌드(1턴 승자), 또는 노프렌드(1대4, ×2)를 선언합니다.</li>
-          <li><strong>10턴 플레이 & 정산:</strong> 주공이 초구(기루다 선공 금지)를 내며 시작하고, 매 턴 승자가 다음 선공을 잡습니다. 10턴 후 제로섬 점수를 정산합니다.</li>
+          <li><strong>분배와 딜 미스:</strong> 5명에게 10장씩 나누고 3장은 바닥패로 둡니다. 조커가 없고 ♠A 제외 점수 카드가 1장 이하라면 <em>딜 미스</em>로 다시 나눌 수 있습니다.</li>
+          <li><strong>주공 경매:</strong> 기루다 최소 13점, 노기루다 최소 12점부터 경쟁합니다. 서열은 <code>12 NT &lt; 13 무늬 &lt; 13 NT &lt; 14 무늬 …</code> 순이며, 한 번 패스하면 경매에서 빠집니다.</li>
+          <li><strong>바닥패 교환과 기루다 변경:</strong> 주공이 바닥패 3장을 흡수한 뒤 3장을 비공개로 버립니다. <strong>버린 점수 카드도 여당 점수로 들어갑니다.</strong> 다른 무늬로 기루다를 바꾸면 공약이 +2(노기루다는 +1) 올라갑니다.</li>
+          <li><strong>프렌드 지목:</strong> 주공이 특정 카드(보통 마이티, 조커, 기루다 A), 초구 프렌드, 또는 노프렌드(1 대 4, ×2)를 선언합니다.</li>
+          <li><strong>10턴 플레이와 정산:</strong> 주공이 초구(기루다 선공 불가)를 내며 시작합니다. 매 턴 승자가 다음 선공을 잡고, 10턴 후 제로섬으로 점수를 정산합니다.</li>
         </ol>
-        <h3>제로섬 점수 계산 공식</h3>
+        <h3>제로섬 점수 공식</h3>
         <div class="guide-grid-2">
           <div class="guide-box accent-gold">
-            <h4>여당 승리 (획득 점수 ≥ 공약)</h4>
+            <h4>여당 승리 (획득 ≥ 공약)</h4>
             <p>기본 단위 = <code>(획득 − 공약) + 2×(공약 − 기준) + 1</code><br/>배수: <strong>런(20점) ×2</strong>, <strong>노기루다 ×2</strong>, <strong>노프렌드 ×2</strong>.<br/>분배: 주공 +2배, 프렌드 +1배, 야당 각 −1배 (단독 시 주공 +4배).</p>
           </div>
           <div class="guide-box accent-jade">
-            <h4>야당 승리 (획득 점수 &lt; 공약)</h4>
-            <p>기본 단위 = <code>공약 − 획득</code><br/>배수: <strong>백런(여당 9점 이하) ×2</strong>, <strong>노기루다 ×2</strong>, <strong>노프렌드 ×2</strong>.<br/>분배: 야당 각 +1배, 주공 −2배, 프렌드 −1배 (단독 시 주공 −4배).</p>
+            <h4>야당 승리 (획득 &lt; 공약)</h4>
+            <p>기본 단위 = <code>공약 − 획득</code><br/>배수: <strong>백런(9점 이하) ×2</strong>, <strong>노기루다 ×2</strong>, <strong>노프렌드 ×2</strong>.<br/>분배: 야당 각 +1배, 주공 −2배, 프렌드 −1배 (단독 시 주공 −4배).</p>
           </div>
         </div>
       `
       : `
-        <h3>Round Flow Step by Step</h3>
+        <h3>Round Flow</h3>
         <ol class="guide-steps">
-          <li><strong>Deal & Deal Miss:</strong> Deal 10 cards to each player and 3 face-down to the Kitty. Holding no Joker and at most 1 point card (excluding ♠A) lets you call <em>Deal Miss</em> for a redeal.</li>
-          <li><strong>Election Auction:</strong> Bid a Giruda suit (min 13) or No-Giruda (min 12). Bids strictly ascend: <code>12 NT &lt; 13 suited &lt; 13 NT &lt; 14 suited …</code>. Once you pass, you are out for this auction.</li>
-          <li><strong>Kitty Exchange & Giruda Switch:</strong> The Declarer absorbs the 3 Kitty cards and buries any 3 cards face-down. <strong>Buried point cards count toward Declarer's score!</strong> Switching Giruda to another suit raises the contract by +2 (+1 for switching to No-Giruda).</li>
-          <li><strong>Call a Friend:</strong> Name a specific card (typically Mighty, Joker, or Giruda Ace), First-Trick Winner, or No Friend (solo 1 vs. 4 for ×2).</li>
-          <li><strong>10 Tricks & Zero-Sum Scoring:</strong> Declarer leads Trick 1 (no Giruda lead). Each trick winner leads next. After Trick 10, zero-sum scores settle automatically.</li>
+          <li><strong>Deal & Deal Miss:</strong> Deal 10 cards per player and 3 face-down to the Kitty. Holding no Joker and at most 1 non-♠A point card qualifies for a <em>Deal Miss</em> redeal.</li>
+          <li><strong>Auction:</strong> Bid a Giruda suit (min 13) or No-Giruda (min 12). Bids ascend strictly: <code>12 NT &lt; 13 suited &lt; 13 NT &lt; 14 suited …</code>. Passing exits the auction.</li>
+          <li><strong>Kitty Exchange & Giruda Switch:</strong> Declarer takes the 3 Kitty cards and buries 3 face-down. <strong>Buried point cards count for Declarer.</strong> Switching to another suit adds +2 to the bid (+1 to switch to No-Giruda).</li>
+          <li><strong>Call a Friend:</strong> Name a card (usually Mighty, Joker, or Giruda Ace), Trick 1 Winner, or No Friend (solo 1 vs. 4 for ×2).</li>
+          <li><strong>10 Tricks & Zero-Sum Scoring:</strong> Declarer leads Trick 1 without Giruda. Each trick winner leads next, and zero-sum scores settle after Trick 10.</li>
         </ol>
-        <h3>Zero-Sum Scoring Formula</h3>
+        <h3>Zero-Sum Scoring</h3>
         <div class="guide-grid-2">
           <div class="guide-box accent-gold">
             <h4>Ruling Party Wins (Captured ≥ Bid)</h4>
-            <p>Base = <code>(Captured − Bid) + 2×(Bid − Min) + 1</code><br/>Stacking multipliers: <strong>Run (20 pts) ×2</strong>, <strong>No-Giruda ×2</strong>, <strong>No-Friend ×2</strong>.<br/>Payout: Declarer +2u, Friend +1u, each Opposition −1u (Solo: Declarer +4u).</p>
+            <p>Base = <code>(Captured − Bid) + 2×(Bid − Min) + 1</code><br/>Multipliers: <strong>Run (20 pts) ×2</strong>, <strong>No-Giruda ×2</strong>, <strong>No-Friend ×2</strong>.<br/>Payout: Declarer +2u, Friend +1u, each defender −1u (Solo: Declarer +4u).</p>
           </div>
           <div class="guide-box accent-jade">
             <h4>Opposition Wins (Captured &lt; Bid)</h4>
-            <p>Base = <code>Bid − Captured</code><br/>Stacking multipliers: <strong>Back-Run (≤9 Ruling pts) ×2</strong>, <strong>No-Giruda ×2</strong>, <strong>No-Friend ×2</strong>.<br/>Payout: Each Opposition +1u, Declarer −2u, Friend −1u (Solo: Declarer −4u).</p>
+            <p>Base = <code>Bid − Captured</code><br/>Multipliers: <strong>Back-Run (≤9 pts) ×2</strong>, <strong>No-Giruda ×2</strong>, <strong>No-Friend ×2</strong>.<br/>Payout: Each defender +1u, Declarer −2u, Friend −1u (Solo: Declarer −4u).</p>
           </div>
         </div>
       `;
@@ -366,52 +369,52 @@ export class GuideController {
     wrap.className = 'guide-section';
     wrap.innerHTML = isKo
       ? `
-        <h3>승률을 확 끌어올리는 5가지 실전 마이티 전략</h3>
+        <h3>승률을 높이는 5가지 실전 전략</h3>
         <div class="tactics-list">
           <div class="tactic-card">
-            <h4>1. 바닥패에 애매한 10·J·Q를 묻고 무늬를 비우세요</h4>
-            <p>바닥에 버린 점수 카드도 주공 점수로 인정됩니다! 사이드 무늬의 10·J·Q를 버리면 점수를 안전하게 확정하면서도 그 무늬를 비워(보이드) 기루다 간을 칠 수 있습니다.</p>
+            <h4>1. 바닥패에 약한 10, J, Q를 묻고 무늬를 비우세요</h4>
+            <p>바닥에 버린 점수 카드도 주공 점수로 들어갑니다. 사이드 무늬의 10, J, Q를 버리면 점수를 안전하게 확보하면서 그 무늬를 비워 기루다로 간할 수 있습니다.</p>
           </div>
           <div class="tactic-card">
             <h4>2. 주공은 2턴부터 기루다를 뽑으세요</h4>
-            <p>초구 제한이 풀리는 2턴부터 높은 기루다(A·K)로 선공해 야당의 기루다를 말려 버리세요. 야당 기루다가 사라지면 사이드 에이스와 킹이 안전하게 통과합니다.</p>
+            <p>초구 제한이 풀리는 2턴부터 높은 기루다(A, K)로 선공해 야당 기루다를 소진시키세요. 야당 기루다가 사라지면 사이드 에이스와 킹이 안전하게 통과합니다.</p>
           </div>
           <div class="tactic-card">
-            <h4>3. 아군이 확실히 이기는 턴엔 '물주기(점수 헌납)'!</h4>
-            <p>주공이나 확인된 아군이 마이티·조커·최상위 카드로 턴을 확보했다면, 나중에 뺏길 10·J·Q를 과감히 던져 점수를 몰아주세요. 반대로 상대가 이기는 턴엔 2~9만 버려야 합니다.</p>
+            <h4>3. 아군이 이기는 턴에는 점수를 몰아주세요</h4>
+            <p>아군이 마이티나 조커, 최상위 카드로 턴을 확보했다면 지켜내기 어려운 10, J, Q를 과감히 넘겨주세요. 상대가 이기는 턴에는 2~9만 버립니다.</p>
           </div>
           <div class="tactic-card">
             <h4>4. 조커는 중반(3~8턴)에 쓰고, 조커콜은 초반에 노리세요</h4>
-            <p>조커를 막구(10턴)까지 아끼다간 힘이 0이 되어 휴지 조각이 됩니다! 반대로 야당이 조커콜(♣3/♠3)을 잡았다면 2~5턴에 선공을 잡자마자 과감히 발동해 상대 조커를 저격하세요.</p>
+            <p>조커를 막구(10턴)까지 아끼면 힘이 0이 됩니다. 야당이 조커콜(♣3 또는 ♠3)을 잡았다면 2~5턴 선공 기회에 바로 발동해 조커를 저격하세요.</p>
           </div>
           <div class="tactic-card">
-            <h4>5. 숨은 프렌드의 정체 타이밍</h4>
-            <p>프렌드 카드를 들고 있다면 주공이 이기는 턴에 슬쩍 점수를 얹어주거나, 점수가 3~4장 몰린 결정적 턴에 마이티/프렌드 카드를 터뜨려 단숨에 주도권을 가져오세요.</p>
+            <h4>5. 숨은 프렌드의 공개 타이밍</h4>
+            <p>점수 없는 턴에 일찍 정체를 드러내기보다, 주공이 이기는 턴에 슬쩍 점수를 얹다가 3~4점이 걸린 승부처에 마이티나 프렌드 카드를 터뜨리세요.</p>
           </div>
         </div>
       `
       : `
-        <h3>Five Core Tactics to Play Like a Seoul Club Veteran</h3>
+        <h3>Five Core Tactics</h3>
         <div class="tactics-list">
           <div class="tactic-card">
             <h4>1. Bury Vulnerable 10s, Js, and Qs in the Kitty</h4>
-            <p>Point cards buried in the Kitty still count for the Declarer! Burying unprotected off-suit 10s/Js/Qs locks in guaranteed points AND creates a short-suit void so you can ruff enemy Aces.</p>
+            <p>Buried point cards count for Declarer. Discarding unprotected off-suit 10s, Js, or Qs banks safe points and opens a short-suit void for ruffing.</p>
           </div>
           <div class="tactic-card">
-            <h4>2. Bleed Enemy Trumps Starting on Trick 2</h4>
-            <p>As Declarer, lead high Giruda (A, K) on Tricks 2–4 to drain Opposition trumps. Once defenders are out of Giruda, your side-suit Aces and Kings cash unopposed.</p>
+            <h4>2. Draw Enemy Trumps Starting on Trick 2</h4>
+            <p>Lead high Giruda (A, K) on Tricks 2–4 to strip Opposition trumps. Once defenders run out of Giruda, your side-suit Aces and Kings cash cleanly.</p>
           </div>
           <div class="tactic-card">
-            <h4>3. Feed Points to Winning Allies, Starve Enemies</h4>
-            <p>When your ally holds Mighty, Joker, or the winning card securely, dump risky 10/J/Q point cards into their trick. When enemies win, discard your lowest 0-point trash (2–9).</p>
+            <h4>3. Feed Winning Allies, Starve Opponents</h4>
+            <p>When your ally holds Mighty, Joker, or the winning card securely, dump vulnerable 10, J, or Q point cards into their trick. When enemies win, discard low 2–9 cards.</p>
           </div>
           <div class="tactic-card">
-            <h4>4. Spend Your Joker Mid-Hand — Hunt Early with Joker Call</h4>
-            <p>Never trap your Joker until Trick 10 where it has 0 power! If you defend with Joker Call (♣3 or ♠3), lead it early on Tricks 2–5 to snipe the Ruling Party's Joker before they deploy it.</p>
+            <h4>4. Spend Your Joker Mid-Hand, Hunt Early with Joker Call</h4>
+            <p>Never trap your Joker until Trick 10 where it has 0 power. When defending with Joker Call (♣3 or ♠3), lead it on Tricks 2–5 to snipe the Joker before it scores.</p>
           </div>
           <div class="tactic-card">
-            <h4>5. Time Your Reveal as the Secret Friend</h4>
-            <p>Do not reveal on a 0-point trick if staying hidden lets you sneak points onto Declarer's tricks. Unleash your called card or Mighty on a juicy 3–4 point trick to swing momentum decisively.</p>
+            <h4>5. Time Your Secret Friend Reveal</h4>
+            <p>Stay hidden on low-value tricks while feeding points to Declarer. Reveal your called card or Mighty on a 3–4 point trick to swing momentum.</p>
           </div>
         </div>
       `;
@@ -431,7 +434,7 @@ export class GuideController {
       ['Mighty', '마이티', isKo ? '절대 최강 카드 (기본 ♠A, ♠ 기루다 시 ♦A)' : 'Supreme card (♠A normally, ♦A when ♠ is Giruda)'],
       ['Joker Call', '조커콜', isKo ? '2~9턴 선공 시 조커 강제 소환·무력화 (♣3 / ♠3)' : 'Forces out Joker with 0 power when led Tricks 2–9 (♣3 / ♠3)'],
       ['First Trick', '초구', isKo ? '1턴. 주공 기루다 선공 불가, 조커 힘 없음' : 'Trick 1: no Giruda lead for Declarer; Joker has 0 power'],
-      ['Ruff', '간 (트럼프)', isKo ? '선공 무늬가 없을 때 기루다로 턴을 이기는 기술' : 'Playing Giruda when void in the led suit'],
+      ['Ruff', '간', isKo ? '선공 무늬가 없을 때 기루다로 턴을 이기는 기술' : 'Playing Giruda when void in the led suit'],
       ['Run / Back-Run', '런 / 백런', isKo ? '여당 20점 완승(×2) / 여당 9점 이하 패배(×2)' : '20-pt sweep by Ruling (×2) / ≤9 pts held by Opp (×2)'],
       ['Deal Miss', '딜 미스', isKo ? '조커 없고 ♠A 제외 점수패 1장 이하일 때 재분배' : 'Redeal when holding no Joker and ≤1 non-♠A point card'],
     ];
@@ -546,7 +549,7 @@ export function renderCardTracker(containerEl, state, lang, fourColor) {
     <div class="tracker-head">
       <div>
         <h4>${t(lang, 'trackerTitle')}</h4>
-        <p>${t(lang, 'trackerSub')}</p>
+        <p>${t(lang, myBuried.size > 0 ? 'trackerSubKitty' : 'trackerSub')}</p>
       </div>
       <div class="tracker-stats">
         <span class="tracker-stat">${t(lang, 'trackerRemainingPts', { n: remainingPts })}</span>

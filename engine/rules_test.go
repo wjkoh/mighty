@@ -328,3 +328,61 @@ func TestTutorialRoundIntegrity(t *testing.T) {
 		t.Fatalf("tutorial must start with Seat 0 bidding, got %d", st.CurrentPlayer)
 	}
 }
+
+func TestCoachEdgeCaseReasons(t *testing.T) {
+	rng := rand.New(rand.NewPCG(123, 456))
+
+	// Negative dealer wraps cleanly into [0, NumPlayers)
+	stNeg := NewRound(-1, 1, [5]int{}, rng, nil)
+	if stNeg.Dealer != 4 || stNeg.CurrentPlayer != 0 {
+		t.Fatalf("expected negative dealer -1 to normalize to 4 (first bidder 0), got dealer=%d cur=%d", stNeg.Dealer, stNeg.CurrentPlayer)
+	}
+
+	// Weak hand with no bids yet should use coach_bid_pass_open (not reference an active bid)
+	stBid := NewRound(4, 1, [5]int{}, rng, nil)
+	stBid.Hands[0] = []Card{
+		MakeCard(SuitSpades, Rank2), MakeCard(SuitSpades, Rank5), MakeCard(SuitSpades, Rank8),
+		MakeCard(SuitHearts, Rank3), MakeCard(SuitHearts, Rank6), MakeCard(SuitHearts, Rank10),
+		MakeCard(SuitDiamonds, Rank4), MakeCard(SuitDiamonds, RankJ),
+		MakeCard(SuitClubs, Rank7), MakeCard(SuitClubs, Rank9),
+	}
+	bd := ChooseBidAction(stBid, 0, DifficultyMaster, rng)
+	if bd.Action.Type != "pass" || bd.ReasonKey != "coach_bid_pass_open" {
+		t.Fatalf("expected pass with coach_bid_pass_open on weak opening hand, got %+v", bd)
+	}
+
+	// Powerless Joker under active Joker Call must NOT report coach_play_joker_win
+	stJC := &State{
+		Phase:                PhasePlaying,
+		CurrentPlayer:        1,
+		Declarer:             0,
+		Giruda:               SuitHearts,
+		TrickNumber:          4,
+		CurrentTrick:         []TrickPlay{{Player: 0, Card: Card3C}},
+		TrickLeadSuit:        SuitClubs,
+		TrickJokerCallActive: true,
+	}
+	stJC.Hands[1] = []Card{JokerCard, CardAS}
+	belief := BuildBelief(stJC, 1)
+	dec := annotatePlayDecision(stJC, 1, PlayMove{Card: JokerCard, JokerSuit: -1}, &belief, 50)
+	if dec.ReasonKey != "coach_play_joker_forced_call" {
+		t.Fatalf("expected coach_play_joker_forced_call under active Joker Call, got %q", dec.ReasonKey)
+	}
+
+	// Powerless Joker on Trick 10 must NOT report coach_play_joker_win
+	stT10 := &State{
+		Phase:         PhasePlaying,
+		CurrentPlayer: 1,
+		Declarer:      0,
+		Giruda:        SuitHearts,
+		TrickNumber:   10,
+		CurrentTrick:  []TrickPlay{{Player: 0, Card: MakeCard(SuitClubs, RankA)}},
+		TrickLeadSuit: SuitClubs,
+	}
+	stT10.Hands[1] = []Card{JokerCard}
+	belief10 := BuildBelief(stT10, 1)
+	dec10 := annotatePlayDecision(stT10, 1, PlayMove{Card: JokerCard, JokerSuit: -1}, &belief10, 50)
+	if dec10.ReasonKey != "coach_play_dump_trash" {
+		t.Fatalf("expected coach_play_dump_trash on powerless Trick 10 Joker, got %q", dec10.ReasonKey)
+	}
+}
