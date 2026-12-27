@@ -6,7 +6,7 @@
   <title>Mighty (마이티) | 5-Player Korean Card Game</title>
   <meta name="description" content="Play South Korea's classic 5-player trick-taking card game Mighty (마이티) in your browser against Go WebAssembly AI bots, with a 3-minute tutorial, visual guide, and English/Korean support." />
   <meta name="theme-color" content="#191c24" />
-  <link rel="stylesheet" href="./css/style.css?v=20261227p" />
+  <link rel="stylesheet" href="./css/style.css?v=20261227q" />
 </head>
 <body>
   <!-- Full-viewport WebGL2 Balatro-Inspired Domain-Warped Liquid Plasma Vortex -->
@@ -64,12 +64,18 @@
             <span class="tile-sub">/ 20</span>
           </div>
         </div>
-        <div class="gauge-track">
-          <div id="gauge-bar-ruling" class="gauge-fill-ruling" style="width:0%"></div>
-          <div id="gauge-marker-target" class="gauge-marker" style="left:65%"></div>
-          <div id="gauge-bar-opp" class="gauge-fill-opp" style="width:0%"></div>
-          <div class="gauge-pixel-grid" aria-hidden="true"></div>
+        <div class="gauge-pips" id="gauge-pips" aria-label="Points captured this hand"></div>
+        <div class="gauge-tricks-row" id="gauge-tricks-row">
+          <span class="gt-ruling" id="gt-ruling">0T</span>
+          <span class="gt-status" id="gt-status"></span>
+          <span class="gt-opp" id="gt-opp">0T</span>
         </div>
+      </div>
+
+      <!-- Overall Cumulative Match Standing (across rounds) -->
+      <div class="match-standings" id="match-standings">
+        <div class="ms-head" id="ms-head">Match Standing</div>
+        <div class="ms-list" id="ms-list"></div>
       </div>
 
       <!-- Live AI Intelligence Meter -->
@@ -133,6 +139,16 @@
           <section class="seat seat-2" id="seat-2" data-seat="2"></section>
           <section class="seat seat-3" id="seat-3" data-seat="3"></section>
           <section class="seat seat-4" id="seat-4" data-seat="4"></section>
+        </div>
+
+        <!-- Compact Mobile/Tablet Live Team Scoreboard (Ruling vs Opp Points & Tricks + Overall Match Leader) -->
+        <div class="mobile-team-strip hidden" id="mobile-team-strip" aria-label="Team scoreboard">
+          <div class="mts-row">
+            <span class="mts-side mts-ruling" id="mts-ruling">Ruling 0/13</span>
+            <span class="mts-match" id="mts-match">Total 0</span>
+            <span class="mts-side mts-opp" id="mts-opp">0 Opp</span>
+          </div>
+          <div class="gauge-pips mts-pips" id="m-pt-pips" aria-hidden="true"></div>
         </div>
 
         <!-- Dramatic Event Banner -->
@@ -361,6 +377,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=20261227p"></script>
+  <script type="module" src="./js/app.js?v=20261227q"></script>
 </body>
 </html>

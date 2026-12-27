@@ -432,27 +432,149 @@ button,
 }
 
 /* 20-LED Pixel Point Meter */
-.gauge-track {
-  position: relative;
-  height: 18px;
+.gauge-pips {
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  gap: 1.5px;
+  padding: 3px;
   background: #0d1017;
   border: 3px solid var(--ink-outline);
-  overflow: hidden;
+  position: relative;
+}
+.pt-pip {
+  height: 12px;
+  background: #1d2433;
+  border: 1px solid #090c12;
+  transition: background-color 0.2s ease;
+}
+.pt-pip.is-ruling { background: var(--amber-bright); }
+.pt-pip.is-ruling.is-made { background: var(--jade-bright); box-shadow: inset 0 0 0 1px #d7fff9; }
+.pt-pip.is-opp { background: var(--crimson); }
+.pt-pip.is-target { outline: 1.5px solid #ffffff; z-index: 2; }
+
+.gauge-tricks-row {
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
 }
+.gt-ruling { color: var(--amber-bright); }
+.gt-opp { color: var(--crimson-bright); }
+.gt-status { color: var(--ink-muted); font-size: 10.5px; }
+.gt-status.is-made { color: var(--jade-bright); }
+.gt-status.is-defeated { color: var(--crimson-bright); }
 
-.gauge-fill-ruling {
-  height: 100%;
-  background: var(--amber-bright);
-  transition: width 0.25s steps(8);
+/* Overall Cumulative Match Standing (Desktop left rail) */
+.match-standings {
+  padding: 8px 10px;
+  background: var(--well);
+  border: 3px solid var(--ink-outline);
+  box-shadow: inset 2px 2px 0 #0d1017, 0 4px 0 var(--ink-outline);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
+.ms-head {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-muted);
+  text-align: center;
+  border-bottom: 2px solid #262e40;
+  padding-bottom: 3px;
+}
+.ms-list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+  text-align: center;
+}
+.ms-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 1px;
+  background: #171d2b;
+  border: 1.5px solid #2a3347;
+  font-size: 9.5px;
+  line-height: 1.25;
+  min-width: 0;
+}
+.ms-chip.is-you { border-color: var(--jade-bright); }
+.ms-chip.is-leader { background: rgba(247, 198, 79, 0.14); border-color: var(--amber-bright); }
+.ms-chip .ms-nm { color: var(--ink-muted); font-size: 8.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-chip.is-you .ms-nm { color: var(--jade-bright); font-weight: 700; }
+.ms-chip .ms-val { font-weight: 800; font-size: 11px; color: var(--ink); }
+.ms-chip .ms-val.pos { color: var(--jade-bright); }
+.ms-chip .ms-val.neg { color: var(--crimson-bright); }
 
-.gauge-fill-opp {
-  height: 100%;
-  background: var(--crimson);
-  transition: width 0.25s steps(8);
+/* Compact Mobile/Tablet Live Team Score Strip */
+.mobile-team-strip {
+  display: none;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 7px 5px;
+  background: rgba(18, 22, 33, 0.92);
+  border: 2px solid var(--ink-outline);
+  box-shadow: inset 1px 1px 0 #313b52, 0 2px 0 var(--ink-outline);
+  flex-shrink: 0;
+  width: 100%;
+  z-index: 10;
 }
+.mts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.mts-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.mts-ruling { color: var(--amber-bright); }
+.mts-opp { color: var(--crimson-bright); }
+.mts-you-dot {
+  padding: 0 3px;
+  background: var(--jade);
+  color: #052622;
+  font-size: 8.5px;
+  font-weight: 800;
+}
+.mts-match {
+  padding: 1px 6px;
+  font-size: 9.5px;
+  font-weight: 800;
+  border: 1.5px solid #354159;
+  background: #1b2232;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mts-match.lead-you {
+  border-color: var(--jade-bright);
+  background: rgba(46, 196, 182, 0.16);
+  color: var(--jade-bright);
+}
+.mts-match.lead-other {
+  border-color: var(--amber);
+  background: rgba(247, 198, 79, 0.12);
+  color: var(--amber-bright);
+}
+.mts-pips {
+  border-width: 2px;
+  padding: 2px;
+  gap: 1px;
+}
+.mts-pips .pt-pip { height: 7px; }
 
 .gauge-pixel-grid {
   position: absolute;
@@ -2566,7 +2688,9 @@ button,
   .contract-pill .c-declarer { display: inline; margin-top: 0; margin-left: 6px; font-size: 11px; }
   .contract-pill .c-friend { margin-top: 0; margin-left: 6px; font-size: 10.5px; padding: 1px 6px; }
 
-  .score-gauge { display: none !important; }
+  .score-gauge, .match-standings { display: none !important; }
+  .mobile-team-strip { display: flex; }
+  .mobile-team-strip.hidden { display: none !important; }
 
   /* Compact inline AI pill on tablet/mobile */
   .ai-meter-box { padding: 3px 7px; gap: 0; border-width: 2px; box-shadow: none; flex-shrink: 0; }

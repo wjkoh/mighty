@@ -1,5 +1,5 @@
 // Mighty — English (default) & Korean (한국어) Localization Dictionary
-import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261227p';
+import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261227q';
 
 export const SUIT_NAMES = {
   en: ['Spades', 'Diamonds', 'Hearts', 'Clubs', 'No-Giruda'],
@@ -73,6 +73,7 @@ export const STRINGS = {
     friendLabel: 'Friend',
     rulingTeam: 'Ruling',
     oppTeam: 'Opposition',
+    oppTeamShort: 'Opp',
     roleDeclarer: 'Declarer',
     roleFriend: 'Friend',
     roleHiddenFriend: 'Secret Friend',
@@ -83,6 +84,14 @@ export const STRINGS = {
     tricksWonTooltip: '{n} tricks won',
     tricksWonTooltipOne: '1 trick won',
     ptsCount: '{n} pts',
+    youSideTag: 'YOU',
+    matchStandingsTitle: 'Match Total',
+    matchLeadYou: 'You Lead ({score})',
+    matchLeadOther: '#1 {name} ({score})',
+    matchAllTied: 'Total Tied (0)',
+    handMadeContract: 'Bid Made!',
+    handDefeatedContract: 'Opp Wins Hand!',
+    handNeedPts: 'Need {n} pts',
 
     // Bidding Panel
     bidPanelTitle: 'Auction',
@@ -323,6 +332,7 @@ export const STRINGS = {
     friendLabel: '프렌드',
     rulingTeam: '여당',
     oppTeam: '야당',
+    oppTeamShort: '야당',
     roleDeclarer: '주공',
     roleFriend: '프렌드',
     roleHiddenFriend: '숨은 프렌드',
@@ -333,6 +343,14 @@ export const STRINGS = {
     tricksWonTooltip: '{n}트릭 획득',
     tricksWonTooltipOne: '1트릭 획득',
     ptsCount: '{n}점',
+    youSideTag: '내 팀',
+    matchStandingsTitle: '누적 점수',
+    matchLeadYou: '나 1위 ({score})',
+    matchLeadOther: '1위 {name} ({score})',
+    matchAllTied: '누적 동점 (0)',
+    handMadeContract: '공약 달성!',
+    handDefeatedContract: '야당 저지 확정!',
+    handNeedPts: '공약까지 {n}점',
 
     // Bidding Panel
     bidPanelTitle: '주공 경매',

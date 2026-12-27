@@ -1,8 +1,8 @@
 // Mighty (마이티) — Main Game Controller (Go WASM Worker + WebGL2 + SVG Cards + Bilingual Guide)
 
-import { TableGL } from './webgl/table-gl.js?v=20261227p';
-import { sound } from './audio/sound.js?v=20261227p';
-import { bgm } from './audio/bgm.js?v=20261227p';
+import { TableGL } from './webgl/table-gl.js?v=20261227q';
+import { sound } from './audio/sound.js?v=20261227q';
+import { bgm } from './audio/bgm.js?v=20261227q';
 import {
   SUIT_SPADES,
   SUIT_DIAMONDS,
@@ -18,9 +18,9 @@ import {
   getJokerCallCard,
   formatCardText,
   createCardElement,
-} from './ui/cards-svg.js?v=20261227p';
-import { GuideController, renderCardTracker } from './ui/guide.js?v=20261227p';
-import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227p';
+} from './ui/cards-svg.js?v=20261227q';
+import { GuideController, renderCardTracker } from './ui/guide.js?v=20261227q';
+import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227q';
 
 const STORAGE_KEY = 'mighty_prefs_v1';
 const SESSION_KEY = 'mighty_session_v1';
@@ -48,7 +48,7 @@ const PACE_MS = {
 // ==================== WASM WORKER RPC CLIENT ====================
 class WasmEngineClient {
   constructor() {
-    this.worker = new Worker('./js/wasm-worker.js?v=20261227p');
+    this.worker = new Worker('./js/wasm-worker.js?v=20261227q');
     this.nextId = 1;
     this.pending = new Map();
     this.fatalError = null;
@@ -1778,6 +1778,32 @@ class MightyApp {
     this.maybeAutoCoach();
   }
 
+  buildPointPipsHtml(rulingPts, oppPts, contract) {
+    const made = rulingPts >= contract && contract > 0;
+    const cells = [];
+    for (let i = 0; i < 20; i++) {
+      let cls = 'pt-pip';
+      if (contract > 0 && i === contract - 1) cls += ' is-target';
+      if (i < rulingPts) {
+        cls += made ? ' is-ruling is-made' : ' is-ruling';
+      } else if (i >= 20 - oppPts) {
+        cls += ' is-opp';
+      }
+      cells.push(`<span class="${cls}"></span>`);
+    }
+    return cells.join('');
+  }
+
+  getKnownMySide(s) {
+    if (s.declarer < 0) return null;
+    if (s.declarer === 0) return 'ruling';
+    if (s.friendRevealed) return s.friendPlayer === 0 ? 'ruling' : 'opp';
+    if (s.friendSpec?.type === 'card' && (s.hands?.[0] || []).includes(s.friendSpec.card)) {
+      return 'ruling';
+    }
+    return null;
+  }
+
   renderHud() {
     const s = this.getDisplayState();
     const prog = this.getDisplayProgress();
@@ -1813,8 +1839,35 @@ class MightyApp {
       cText.innerHTML = `<span class="c-giruda">${s.contract} ${gSym}</span><span class="c-declarer">${BOT_NAMES[L][s.declarer]}</span>${friendHtml}`;
     }
 
-    // Live 20-Point Score Gauge
+    // Live 20-Point Score Gauge + Trick Counts + Overall Match Standing
     const gauge = document.getElementById('score-gauge');
+    const mobileStrip = document.getElementById('mobile-team-strip');
+    const scores = s.cumulativeScores || [0, 0, 0, 0, 0];
+    const maxScore = Math.max(...scores);
+    const minScore = Math.min(...scores);
+    const allZero = maxScore === 0 && minScore === 0;
+    const leaderSeat = allZero ? -1 : scores.indexOf(maxScore);
+    const fmtSigned = (n) => (n > 0 ? `+${n}` : String(n));
+
+    // Desktop Overall Cumulative Match Standing
+    const msHead = document.getElementById('ms-head');
+    const msList = document.getElementById('ms-list');
+    if (msHead && msList) {
+      msHead.textContent = t(L, 'matchStandingsTitle');
+      msList.innerHTML = scores
+        .map((val, p) => {
+          const isLeader = !allZero && val === maxScore;
+          const valCls = val > 0 ? 'pos' : val < 0 ? 'neg' : '';
+          return `
+            <div class="ms-chip ${p === 0 ? 'is-you' : ''} ${isLeader ? 'is-leader' : ''}">
+              <span class="ms-nm">${BOT_NAMES[L][p]}</span>
+              <span class="ms-val ${valCls}">${fmtSigned(val)}</span>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
     if (s.phase === 'playing' || s.phase === 'round_end') {
       gauge.classList.remove('hidden');
       const rulingDisplay =
@@ -1823,18 +1876,83 @@ class MightyApp {
           : prog.rulingPublic;
       const oppDisplay = prog.oppositionPublic;
 
-      document.getElementById('gauge-ruling-label').textContent = t(L, 'rulingTeam');
-      document.getElementById('gauge-opp-label').textContent = t(L, 'oppTeam');
+      let rulingTricks = 0;
+      let oppTricks = 0;
+      for (const tr of s.completedTricks || []) {
+        const isRulingWinner =
+          tr.winner === s.declarer || (s.friendRevealed && tr.winner === s.friendPlayer);
+        if (isRulingWinner) rulingTricks++;
+        else oppTricks++;
+      }
+
+      const mySide = this.getKnownMySide(s);
+      const youTag = `<span class="mts-you-dot">${t(L, 'youSideTag')}</span>`;
+      const pipsHtml = this.buildPointPipsHtml(rulingDisplay, oppDisplay, s.contract);
+
+      document.getElementById('gauge-ruling-label').textContent =
+        mySide === 'ruling' ? `${t(L, 'rulingTeam')} · ${t(L, 'youSideTag')}` : t(L, 'rulingTeam');
+      document.getElementById('gauge-opp-label').textContent =
+        mySide === 'opp' ? `${t(L, 'oppTeam')} · ${t(L, 'youSideTag')}` : t(L, 'oppTeam');
       document.getElementById('gauge-ruling-val').textContent = String(rulingDisplay);
       document.getElementById('gauge-target-val').textContent = `/ ${s.contract}`;
       document.getElementById('gauge-opp-val').textContent = String(oppDisplay);
-      document.getElementById('gauge-bar-ruling').style.width = `${(rulingDisplay / 20) * 100}%`;
-      document.getElementById('gauge-bar-opp').style.width = `${(oppDisplay / 20) * 100}%`;
-      document.getElementById('gauge-marker-target').style.left = `${(s.contract / 20) * 100}%`;
+      const desktopPips = document.getElementById('gauge-pips');
+      if (desktopPips) desktopPips.innerHTML = pipsHtml;
       const rulingTile = document.getElementById('tile-ruling');
       if (rulingTile) rulingTile.classList.toggle('is-blazing', rulingDisplay >= s.contract);
+
+      const gtRuling = document.getElementById('gt-ruling');
+      const gtOpp = document.getElementById('gt-opp');
+      const gtStatus = document.getElementById('gt-status');
+      if (gtRuling) gtRuling.textContent = t(L, 'tricksCount', { n: rulingTricks });
+      if (gtOpp) gtOpp.textContent = t(L, 'tricksCount', { n: oppTricks });
+      if (gtStatus) {
+        gtStatus.className = 'gt-status';
+        if (rulingDisplay >= s.contract) {
+          gtStatus.textContent = t(L, 'handMadeContract');
+          gtStatus.classList.add('is-made');
+        } else if (oppDisplay > 20 - s.contract) {
+          gtStatus.textContent = t(L, 'handDefeatedContract');
+          gtStatus.classList.add('is-defeated');
+        } else {
+          gtStatus.textContent = t(L, 'handNeedPts', { n: Math.max(0, s.contract - rulingDisplay) });
+        }
+      }
+
+      if (mobileStrip) {
+        mobileStrip.classList.remove('hidden');
+        const mtsRuling = document.getElementById('mts-ruling');
+        const mtsOpp = document.getElementById('mts-opp');
+        const mtsMatch = document.getElementById('mts-match');
+        const mtsPips = document.getElementById('m-pt-pips');
+        if (mtsRuling) {
+          mtsRuling.innerHTML = `${mySide === 'ruling' ? youTag : ''}${t(L, 'rulingTeam')} ${rulingDisplay}/${s.contract} · ${t(L, 'tricksCount', { n: rulingTricks })}`;
+        }
+        if (mtsOpp) {
+          mtsOpp.innerHTML = `${t(L, 'tricksCount', { n: oppTricks })} · ${oppDisplay} ${t(L, 'oppTeamShort')}${mySide === 'opp' ? youTag : ''}`;
+        }
+        if (mtsMatch) {
+          if (allZero) {
+            mtsMatch.textContent = t(L, 'matchAllTied');
+            mtsMatch.className = 'mts-match';
+          } else if (scores[0] === maxScore) {
+            mtsMatch.textContent = `★ ${t(L, 'matchLeadYou', { score: fmtSigned(scores[0]) })}`;
+            mtsMatch.className = 'mts-match lead-you';
+          } else {
+            mtsMatch.textContent = t(L, 'matchLeadOther', { name: BOT_NAMES[L][leaderSeat], score: fmtSigned(maxScore) });
+            mtsMatch.className = 'mts-match lead-other';
+          }
+        }
+        if (mtsPips) {
+          mtsPips.classList.remove('hidden');
+          mtsPips.innerHTML = pipsHtml;
+        }
+      }
     } else {
       gauge.classList.add('hidden');
+      if (mobileStrip) {
+        mobileStrip.classList.add('hidden');
+      }
     }
 
     // Live AI Intelligence Meter
