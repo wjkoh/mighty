@@ -1815,7 +1815,7 @@ body {
 .coach-popover {
   position: absolute;
   right: 20px;
-  bottom: 16px;
+  bottom: 222px;
   z-index: 32;
   width: min(420px, 90vw);
   padding: 16px 18px;
@@ -2408,6 +2408,7 @@ body {
   .card-size-trick .center-ace svg { width: 40px; height: 40px; }
   .card-size-trick .center-num svg { width: 32px; height: 32px; }
   .hint-strip { font-size: 12.5px; padding: 6px 14px; }
+  .coach-popover { bottom: 186px; }
 }
 @media (max-width: 1020px) {
   .app-shell { flex-direction: column; }
@@ -2418,7 +2419,7 @@ body {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    padding: 8px 10px;
+    padding: 7px 10px;
     border-right: none;
     border-bottom: 4px solid var(--ink-outline);
     gap: 8px;
@@ -2438,8 +2439,13 @@ body {
 
   .score-gauge { display: none !important; }
 
-  .hud-actions { margin-top: 0; flex-direction: row; align-items: center; gap: 6px; }
-  .hud-util-row { display: flex; gap: 6px; margin-top: 0; }
+  /* Compact inline AI pill on tablet/mobile */
+  .ai-meter-box { padding: 3px 7px; gap: 0; border-width: 2px; box-shadow: none; flex-shrink: 0; }
+  .ai-meter-mode, .ai-meter-segments { display: none; }
+  .ai-meter-lvl { font-size: 11px; margin-left: 0; }
+
+  .hud-actions { margin-top: 0; flex-direction: row; align-items: center; gap: 5px; }
+  .hud-util-row { display: flex; gap: 5px; margin-top: 0; }
   .hud-btn { height: 34px; padding: 0 9px; font-size: 11.5px; }
   .hud-btn-icon { width: 34px; padding: 0; }
 
@@ -2455,44 +2461,97 @@ body {
 }
 
 @media (max-width: 640px) {
-  .hud-rail { flex-wrap: wrap; padding: 7px 8px; gap: 6px; }
+  .hud-rail { flex-wrap: wrap; padding: 6px 8px; gap: 5px; }
   .brand-text { display: none; }
   .hud-btn span:not(.ico) { display: none; }
   .hud-btn { height: 32px; padding: 0 8px; }
   .hud-btn-icon { width: 32px; }
   .hud-btn-lang { padding: 0 8px; font-size: 11px; }
-  .contract-pill { font-size: 11px; padding: 4px 8px; max-width: calc(100vw - 68px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .contract-pill { font-size: 11px; padding: 4px 8px; max-width: calc(100vw - 150px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  .tutorial-banner { flex-wrap: wrap; justify-content: space-between; padding: 6px 10px; gap: 6px; }
-  .tutorial-banner p { order: 3; width: 100%; font-size: 11.2px; }
+  .tutorial-banner { flex-wrap: wrap; justify-content: space-between; padding: 5px 10px; gap: 5px; }
+  .tutorial-banner p { order: 3; width: 100%; font-size: 11px; line-height: 1.32; }
 
   .seat-hand-backs, .trick-book-stack { display: none !important; }
-  .seat-card { min-width: 110px; gap: 6px; padding: 4px 7px 4px 4px; }
-  .seat-avatar-wrap { width: 32px; height: 32px; }
-  .seat-name { font-size: 11.5px; }
-  .seat-stats { font-size: 10px; }
-  .seat-1 { left: 6px; top: 38%; }
-  .seat-4 { right: 6px; top: 38%; }
-  .seat-2 { left: 26%; top: 8px; }
-  .seat-3 { right: 26%; top: 8px; }
+  .seat-card { min-width: 102px; gap: 5px; padding: 4px 6px 4px 4px; }
+  .seat-avatar-wrap { width: 30px; height: 30px; }
+  .seat-name { font-size: 11px; }
+  .seat-stats { font-size: 9.5px; gap: 4px; }
+  .seat-1 { left: 4px; top: 44%; }
+  .seat-4 { right: 4px; top: 44%; }
+  .seat-2 { left: 26%; top: 6px; }
+  .seat-3 { right: 26%; top: 6px; }
 
-  .center-arena { width: 92vw; top: 54%; }
-  .card-size-hand { width: 60px; height: 88px; margin-left: -20px; }
+  .center-arena { width: 96vw; height: calc(100% - 12px); top: 50%; transform: translate(-50%, -50%); }
+  .phase-panel { width: calc(100vw - 16px); max-width: 374px; padding: 10px 10px 10px; max-height: 96%; overflow-y: auto; }
+  .phase-panel h3 { font-size: 14.5px; margin-bottom: 3px; }
+  .phase-desc { font-size: 11px; margin-bottom: 6px; }
+  .bid-current-box { padding: 5px 8px; font-size: 11px; margin-bottom: 6px; }
+  .field-label { font-size: 10px; margin: 5px 0 4px; }
+  .suit-grid { gap: 4px; }
+  .suit-btn { padding: 4px 2px; min-height: 40px; font-size: 9.5px; gap: 1px; }
+  .suit-btn .s-sym { font-size: 14px; line-height: 1.05; }
+  .amt-grid { gap: 4px; }
+  .amt-btn { min-width: 32px; height: 28px; font-size: 11.5px; padding: 0 4px; }
+  .panel-actions { gap: 8px; margin-top: 8px; }
+  .panel-actions .btn { padding: 6px 12px; font-size: 12px; }
+
+  /* Docked inline AI Coach bar on mobile — zero overlap with seats, cards, or Bidding buttons */
+  .coach-popover {
+    position: relative;
+    inset: auto;
+    width: calc(100% - 12px);
+    margin: 2px 6px 2px;
+    padding: 6px 10px;
+    border-width: 3px;
+    box-shadow: 0 3px 0 var(--ink-outline);
+    flex-shrink: 0;
+  }
+  .coach-head { margin-bottom: 3px; gap: 6px; }
+  .coach-head strong { font-size: 12px; }
+  .coach-winrate { font-size: 10.5px; padding: 1px 6px; }
+  .coach-popover .icon-close { width: 24px; height: 24px; font-size: 15px; }
+  .coach-popover p { font-size: 11.5px; line-height: 1.35; }
+
+  .player-dock { padding: 0 8px 8px; }
+  .player-hand { min-height: 104px; padding: 14px 4px 6px; }
+  .card-size-hand { width: 58px; height: 84px; margin-left: -20px; }
   .player-hand:has(.playing-card:nth-child(11)) .card-size-hand { margin-left: -28px; }
   .card-size-hand .card-corner .rank { font-size: 12px; }
   .card-size-hand .card-corner .suit svg { width: 10px; height: 10px; }
-  .card-size-hand .card-pt-dot { top: 30px; left: 5px; font-size: 8px; }
-  .card-size-hand .card-center svg { width: 22px; height: 22px; }
-  .card-size-hand .court-letter { font-size: 15px; }
-  .card-size-trick { width: 58px; height: 84px; }
-  .card-size-trick .card-corner .rank { font-size: 12px; }
-  .card-size-trick .card-corner .suit svg { width: 10px; height: 10px; }
-  .card-size-trick .card-center svg { width: 22px; height: 22px; }
+  .card-size-hand .card-pt-dot { top: 28px; left: 4px; font-size: 8px; }
+  .card-size-hand .card-center svg { width: 20px; height: 20px; }
+  .card-size-hand .court-letter { font-size: 14px; }
+  .card-size-trick { width: 50px; height: 72px; }
+  .card-size-trick .card-corner .rank { font-size: 11px; }
+  .card-size-trick .card-corner .suit svg { width: 9px; height: 9px; }
+  .card-size-trick .card-center svg { width: 18px; height: 18px; }
+  .trick-slot .trick-seat-tag { font-size: 9.5px; padding: 1px 5px; }
   .card-badge { font-size: 8px; padding: 1px 4px; top: -11px; }
   .card-tag-new { font-size: 8px; padding: 1px 4px; }
-  .hint-strip { font-size: 11px; padding: 4px 9px; }
+  .hint-strip { font-size: 11px; padding: 4px 9px; margin-bottom: 4px; }
 
-  .welcome-hero { flex-direction: column; text-align: center; gap: 12px; }
-  .welcome-diff-row { justify-content: center; }
+  /* Mobile Modals: zero horizontal clipping */
+  .modal-card { max-width: calc(100vw - 16px); max-height: 92vh; overflow-x: hidden; }
+  .modal-welcome { padding: 16px 14px; }
+  .modal-settings, .modal-guide, .modal-result { padding: 16px 14px; }
+  .welcome-top { gap: 8px; margin-bottom: 12px; }
+  .welcome-eyebrow { font-size: 10px; padding: 3px 7px; }
+  .welcome-lang-switch { flex-shrink: 0; }
+  .pill-toggle { white-space: nowrap; padding: 5px 10px; font-size: 12px; }
+  .welcome-hero { flex-direction: column; text-align: center; gap: 10px; margin-bottom: 14px; }
+  .welcome-art-fan { transform: scale(0.76); margin: -18px 0 -14px; }
+  .welcome-copy { width: 100%; min-width: 0; }
+  .welcome-copy h2 { font-size: 30px; margin-bottom: 6px; }
+  .welcome-copy p { font-size: 13px; line-height: 1.48; margin-bottom: 10px; }
+  .welcome-diff-row { flex-direction: column; justify-content: center; gap: 6px; width: 100%; }
+  .welcome-diff-row .segmented,
+  .setting-row .segmented { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
+  .segmented button { padding: 7px 6px; font-size: 11.5px; white-space: nowrap; text-align: center; }
+  .setting-row { flex-direction: column; align-items: stretch; gap: 6px; font-size: 13px; }
+  .setting-toggle { font-size: 13px; padding: 9px 11px; }
   .guide-grid-2 { grid-template-columns: 1fr; }
+  .guide-tabs { gap: 5px; }
+  .guide-tab { padding: 6px 9px; font-size: 11.5px; }
+  .tracker-drawer { width: calc(100vw - 16px); right: 8px; top: 8px; padding: 12px; }
 }
