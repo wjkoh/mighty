@@ -1317,6 +1317,22 @@ func singleMoveTiebreak(state *State, player int, m PlayMove, belief *BeliefStat
 	if m.JokerCall && (!belief.JokerUnseen || ContainsCard(state.Hands[player], JokerCard)) {
 		return -10
 	}
+	if !c.IsJoker() && len(state.CurrentTrick) > 0 {
+		hyp := make([]TrickPlay, len(state.CurrentTrick)+1)
+		copy(hyp, state.CurrentTrick)
+		hyp[len(hyp)-1] = TrickPlay{Player: player, Card: c}
+		weTake := ResolveTrickWinnerIndex(hyp, state.Giruda, state.TrickNumber, state.TrickLeadSuit, state.TrickJokerCallActive) == len(hyp)-1
+		if weTake {
+			// Prefer cheapest winning card on exact ties
+			return -float64(c.Rank()) * 0.15
+		}
+		// When losing a trick (ducking/discarding), prefer the lowest rank (2 over 3)
+		sc := -float64(c.Rank()) * 0.35
+		if state.Giruda != SuitNoTrump && c.Suit() == state.Giruda {
+			sc -= 2.0
+		}
+		return sc
+	}
 	return 0
 }
 
