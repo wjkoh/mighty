@@ -9,10 +9,39 @@ import (
 type Difficulty string
 
 const (
-	DifficultyCasual Difficulty = "casual"
-	DifficultyClub   Difficulty = "club"
-	DifficultyMaster Difficulty = "master"
+	DifficultyCasual   Difficulty = "casual"
+	DifficultyClub     Difficulty = "club"
+	DifficultyMaster   Difficulty = "master"
+	DifficultyAdaptive Difficulty = "adaptive"
 )
+
+// ResolveEffectiveLevel maps a Difficulty preset (or adaptive 0..100 rating) into [0, 100].
+func ResolveEffectiveLevel(diff Difficulty, aiLevel int) int {
+	switch diff {
+	case DifficultyCasual:
+		return 15
+	case DifficultyClub:
+		return 55
+	case DifficultyMaster:
+		return 85
+	case DifficultyAdaptive:
+		if aiLevel < 0 {
+			return 50
+		}
+		if aiLevel > 100 {
+			return 100
+		}
+		return aiLevel
+	default:
+		if aiLevel >= 0 {
+			if aiLevel > 100 {
+				return 100
+			}
+			return aiLevel
+		}
+		return 55
+	}
+}
 
 // BotProfile defines subtle personality variation for each AI seat.
 type BotProfile struct {
@@ -223,8 +252,15 @@ type BidDecision struct {
 }
 
 // ChooseBidAction selects the AI's auction action for player.
+// ChooseBidAction selects a bid or pass for player using fixed presets.
 func ChooseBidAction(state *State, player int, diff Difficulty, rng *rand.Rand) BidDecision {
+	return ChooseBidActionWithLevel(state, player, diff, -1, rng)
+}
+
+// ChooseBidActionWithLevel selects a bid or pass scaled by adaptive AI level (0..100).
+func ChooseBidActionWithLevel(state *State, player int, diff Difficulty, aiLevel int, rng *rand.Rand) BidDecision {
 	hand := state.Hands[player]
+	level := ResolveEffectiveLevel(diff, aiLevel)
 
 	if IsDealMissEligible(hand) {
 		var suitCounts [4]int
@@ -254,8 +290,9 @@ func ChooseBidAction(state *State, player int, diff Difficulty, rng *rand.Rand) 
 
 	bias := BotProfiles[player].BidBias
 	noise := 0.0
-	if diff == DifficultyCasual {
-		noise = (rng.Float64() - 0.5) * 1.4
+	if level < 25 {
+		amp := 2.0 - (float64(level)/24.0)*1.0
+		noise = (rng.Float64() - 0.5) * amp
 	}
 
 	var bestEval *HandEval
@@ -1291,9 +1328,13 @@ type PlayDecision struct {
 	WinRatePct   int            `json:"winRatePct"`
 }
 
-// ChoosePlayMove selects the optimal card play for player using Casual tactical policy
-// or Club/Master belief-consistent determinized PIMC search.
+// ChoosePlayMove selects the optimal card play for player using fixed presets.
 func ChoosePlayMove(state *State, player int, diff Difficulty, rng *rand.Rand) PlayDecision {
+	return ChoosePlayMoveWithLevel(state, player, diff, -1, rng)
+}
+
+// ChoosePlayMoveWithLevel selects a card play scaled smoothly by effective AI level (0..100).
+func ChoosePlayMoveWithLevel(state *State, player int, diff Difficulty, aiLevel int, rng *rand.Rand) PlayDecision {
 	moves := LegalMoves(state, player)
 	if len(moves) == 0 {
 		return PlayDecision{Move: PlayMove{Card: NoCard, JokerSuit: -1}, ReasonKey: "coach_play_general"}
@@ -1303,9 +1344,11 @@ func ChoosePlayMove(state *State, player int, diff Difficulty, rng *rand.Rand) P
 	}
 
 	belief := BuildBelief(state, player)
+	level := ResolveEffectiveLevel(diff, aiLevel)
 
-	if diff == DifficultyCasual {
-		mv := SelectTacticalMove(state, player, &belief, rng, 6.5, -2)
+	if level < 25 {
+		noise := 12.0 - (float64(level)/24.0)*7.5
+		mv := SelectTacticalMove(state, player, &belief, rng, noise, -2)
 		return annotatePlayDecision(state, player, mv, &belief, -1)
 	}
 
@@ -1314,15 +1357,16 @@ func ChoosePlayMove(state *State, player int, diff Difficulty, rng *rand.Rand) P
 		return annotatePlayDecision(state, player, candidates[0], &belief, -1)
 	}
 
-	baseWorlds := 32
-	if diff == DifficultyMaster {
-		baseWorlds = 72
-	}
+	t := float64(level-25) / 75.0
+	baseWorlds := 10 + int(math.Round(t*t*50.0+t*45.0))
 	worlds := baseWorlds
 	if state.TrickNumber >= 7 {
-		worlds = int(float64(baseWorlds) * 1.4)
+		worlds = int(float64(baseWorlds) * 1.35)
 	} else if state.TrickNumber <= 4 {
 		worlds = int(float64(baseWorlds) * 0.85)
+	}
+	if worlds < 10 {
+		worlds = 10
 	}
 
 	// Sample common random worlds across candidates for variance reduction.
@@ -1334,6 +1378,11 @@ func ChoosePlayMove(state *State, player int, diff Difficulty, rng *rand.Rand) P
 	bestMove := candidates[0]
 	bestVal := -1e9
 	bestWinRate := 50
+
+	mcJitter := 0.0
+	if level < 45 {
+		mcJitter = float64(45-level) * 0.45
+	}
 
 	for _, cand := range candidates {
 		totalUtil := 0.0
@@ -1358,6 +1407,9 @@ func ChoosePlayMove(state *State, player int, diff Difficulty, rng *rand.Rand) P
 			}
 		}
 		avgUtil := totalUtil/float64(worlds) + singleMoveTiebreak(state, player, cand, &belief)*0.08
+		if mcJitter > 0 {
+			avgUtil += (rng.Float64() - 0.5) * mcJitter
+		}
 		if avgUtil > bestVal {
 			bestVal = avgUtil
 			bestMove = cand

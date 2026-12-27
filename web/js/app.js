@@ -122,6 +122,7 @@ class MightyApp {
     this.coachHighlightCards = new Set();
     this.seatBubbles = ['', '', '', '', ''];
     this.bannerTimer = 0;
+    this.lastAiAdaptation = null;
 
     this.guide = new GuideController(
       document.getElementById('guide-modal'),
@@ -147,7 +148,8 @@ class MightyApp {
   loadPrefs() {
     const defaults = {
       lang: 'en',
-      difficulty: 'club',
+      difficulty: 'adaptive',
+      aiLevel: 50,
       fourColor: false,
       showBadges: true,
       showHints: true,
@@ -227,6 +229,7 @@ class MightyApp {
         this.prefs.difficulty = btn.dataset.diff;
         this.savePrefs();
         this.applyPrefsToUI();
+        if (this.state) this.renderHud();
       });
     });
     document.getElementById('btn-start-tutorial').addEventListener('click', () => {
@@ -307,6 +310,8 @@ class MightyApp {
       this.prefs.cumulativeScores = [0, 0, 0, 0, 0];
       this.prefs.roundNumber = 1;
       this.prefs.dealer = 0;
+      this.prefs.aiLevel = 50;
+      this.lastAiAdaptation = null;
       this.savePrefs();
       this.closeModal('settings-modal');
       this.tutorialMode = false;
@@ -393,7 +398,12 @@ class MightyApp {
     });
 
     // Difficulty segmented labels
-    const diffNames = { casual: t(L, 'diffCasual'), club: t(L, 'diffClub'), master: t(L, 'diffMaster') };
+    const diffNames = {
+      adaptive: t(L, 'diffAdaptive'),
+      casual: t(L, 'diffCasual'),
+      club: t(L, 'diffClub'),
+      master: t(L, 'diffMaster'),
+    };
     document.querySelectorAll('#welcome-diff-seg button, #settings-diff-seg button').forEach((b) => {
       b.textContent = diffNames[b.dataset.diff];
       b.classList.toggle('active', b.dataset.diff === this.prefs.difficulty);
@@ -929,6 +939,7 @@ class MightyApp {
             state: this.state,
             player: p,
             difficulty: this.prefs.difficulty,
+            aiLevel: this.getEffectiveAiLevel(),
           }),
           this.sleep(delayMs),
         ]);
@@ -1060,19 +1071,71 @@ class MightyApp {
     }
   }
 
+  // ==================== ADAPTIVE AI SCALING ====================
+  getEffectiveAiLevel() {
+    switch (this.prefs.difficulty) {
+      case 'casual': return 15;
+      case 'club':   return 55;
+      case 'master': return 85;
+      default:       return Math.max(0, Math.min(100, Number(this.prefs.aiLevel ?? 50)));
+    }
+  }
+
+  getAiTier(level) {
+    if (level < 25) return { key: 'tierRookie', cls: 'tier-rookie', rank: 0 };
+    if (level < 50) return { key: 'tierParlor', cls: 'tier-parlor', rank: 1 };
+    if (level < 75) return { key: 'tierClub', cls: 'tier-club', rank: 2 };
+    if (level < 90) return { key: 'tierMaster', cls: 'tier-master', rank: 3 };
+    return { key: 'tierGrandmaster', cls: 'tier-gm', rank: 4 };
+  }
+
   // ==================== ROUND END SUMMARY ====================
   handleRoundEnd() {
     const res = this.state.result;
     if (!res) return;
 
+    const humanDelta = res.deltas[0];
+    this.lastAiAdaptation = null;
     if (!this.tutorialMode) {
       this.prefs.cumulativeScores = [...this.state.cumulativeScores];
       this.prefs.roundNumber++;
       this.prefs.dealer = (this.prefs.dealer + 1) % 5;
+
+      if (this.prefs.difficulty === 'adaptive') {
+        const prev = this.getEffectiveAiLevel();
+        const won = humanDelta > 0;
+        let rawDelta = 0;
+        if (won) {
+          rawDelta = humanDelta >= 12 ? 10 : humanDelta >= 6 ? 8 : 6;
+        } else {
+          rawDelta = humanDelta <= -10 ? -10 : humanDelta <= -5 ? -8 : -6;
+        }
+        const next = Math.max(0, Math.min(100, prev + rawDelta));
+        this.prefs.aiLevel = next;
+        this.lastAiAdaptation = {
+          adaptive: true,
+          prev,
+          next,
+          delta: next - prev,
+          won,
+          prevTier: this.getAiTier(prev),
+          nextTier: this.getAiTier(next),
+        };
+      } else {
+        const lvl = this.getEffectiveAiLevel();
+        this.lastAiAdaptation = {
+          adaptive: false,
+          prev: lvl,
+          next: lvl,
+          delta: 0,
+          won: humanDelta > 0,
+          prevTier: this.getAiTier(lvl),
+          nextTier: this.getAiTier(lvl),
+        };
+      }
       this.savePrefs();
     }
 
-    const humanDelta = res.deltas[0];
     if (humanDelta > 0) {
       sound.roundWin();
       this.tableGL.triggerEffect('victory', 0.5, 0.45);
@@ -1080,6 +1143,15 @@ class MightyApp {
       sound.roundLose();
     }
 
+    this.renderHud();
+    if (this.lastAiAdaptation?.adaptive && this.lastAiAdaptation.delta !== 0) {
+      const box = document.getElementById('ai-meter-box');
+      if (box) {
+        box.classList.remove('meter-pulse');
+        void box.offsetWidth;
+        box.classList.add('meter-pulse');
+      }
+    }
     this.renderResultModal();
     this.openModal('result-modal');
   }
@@ -1160,6 +1232,8 @@ class MightyApp {
         <tbody>${rowsHtml}</tbody>
       </table>
 
+      ${this.buildAiAdaptCardHtml(L)}
+
       <div class="panel-actions" style="justify-content:center">
         <button type="button" id="btn-next-round" class="btn btn-gold">${
           this.tutorialMode ? t(L, 'btnQuickPlay') : t(L, 'btnNextRound')
@@ -1176,6 +1250,62 @@ class MightyApp {
     card.querySelector('#btn-res-guide').addEventListener('click', () => {
       this.guide.open('flow');
     });
+
+    const fillEl = card.querySelector('#ai-adapt-fill');
+    if (fillEl && this.lastAiAdaptation?.adaptive) {
+      const targetPct = this.lastAiAdaptation.next;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          fillEl.style.width = `${targetPct}%`;
+        });
+      });
+    }
+  }
+
+  buildAiAdaptCardHtml(L) {
+    const ad = this.lastAiAdaptation;
+    if (!ad) return '';
+    if (!ad.adaptive) {
+      const tierName = t(L, ad.nextTier.key);
+      return `<div class="ai-adapt-card"><p class="ai-adapt-note">${t(L, 'aiAdaptFixedNote', { tier: tierName })}</p></div>`;
+    }
+    const prevTierName = t(L, ad.prevTier.key);
+    const nextTierName = t(L, ad.nextTier.key);
+    let pillCls = 'delta-flat';
+    let pillText = '0';
+    let noteText = ad.won ? t(L, 'aiAdaptMax') : t(L, 'aiAdaptMin');
+    if (ad.delta > 0) {
+      pillCls = 'delta-up';
+      pillText = `+${ad.delta} ▲`;
+      noteText = t(L, 'aiAdaptUp');
+    } else if (ad.delta < 0) {
+      pillCls = 'delta-down';
+      pillText = `${ad.delta} ▼`;
+      noteText = t(L, 'aiAdaptDown');
+    }
+    let tierBadge = '';
+    if (ad.nextTier.rank > ad.prevTier.rank) {
+      tierBadge = `<span class="ai-tier-badge">${t(L, 'aiAdaptTierUp', { tier: nextTierName })}</span>`;
+    } else if (ad.nextTier.rank < ad.prevTier.rank) {
+      tierBadge = `<span class="ai-tier-badge">${t(L, 'aiAdaptTierDown', { tier: nextTierName })}</span>`;
+    }
+    return `
+      <div class="ai-adapt-card" id="ai-adapt-card">
+        <div class="ai-adapt-top">
+          <span class="ai-adapt-title">${t(L, 'aiAdaptTitle')}</span>
+          ${tierBadge}
+        </div>
+        <div class="ai-adapt-change">
+          <span>${t(L, 'aiLevelTag', { tier: prevTierName, lvl: ad.prev })} → ${t(L, 'aiLevelTag', { tier: nextTierName, lvl: ad.next })}</span>
+          <span class="ai-adapt-pill ${pillCls}">${pillText}</span>
+        </div>
+        <div class="ai-adapt-bar">
+          <div id="ai-adapt-fill" class="ai-adapt-fill ${ad.nextTier.cls}" style="width:${ad.prev}%"></div>
+          <div class="ai-adapt-grid" aria-hidden="true"></div>
+        </div>
+        <p class="ai-adapt-note">${noteText}</p>
+      </div>
+    `;
   }
 
   // ==================== MASTER RENDER PIPELINE ====================
@@ -1254,6 +1384,33 @@ class MightyApp {
       gauge.classList.add('hidden');
     }
 
+    // Live AI Intelligence Meter
+    const lvl = this.getEffectiveAiLevel();
+    const tier = this.getAiTier(lvl);
+    const meterBox = document.getElementById('ai-meter-box');
+    if (meterBox) {
+      meterBox.className = `ai-meter-box ${tier.cls}`;
+      document.getElementById('ai-meter-mode').textContent =
+        this.prefs.difficulty === 'adaptive' ? t(L, 'aiModeAdaptive') : t(L, 'aiModeLocked');
+      document.getElementById('ai-meter-lvl').textContent = t(L, 'aiLevelTag', {
+        tier: t(L, tier.key),
+        lvl,
+      });
+      const deltaEl = document.getElementById('ai-meter-delta');
+      if (this.lastAiAdaptation?.adaptive && this.lastAiAdaptation.delta !== 0) {
+        const d = this.lastAiAdaptation.delta;
+        deltaEl.textContent = d > 0 ? `+${d}▲` : `${d}▼`;
+        deltaEl.className = `ai-meter-delta ${d > 0 ? 'delta-up' : 'delta-down'}`;
+      } else {
+        deltaEl.className = 'ai-meter-delta hidden';
+      }
+      const lit = Math.max(1, Math.round(lvl / 10));
+      const segsEl = document.getElementById('ai-meter-segments');
+      if (segsEl) {
+        segsEl.innerHTML = Array.from({ length: 10 }, (_, idx) => `<span class="ai-seg ${idx < lit ? 'is-on' : ''}"></span>`).join('');
+      }
+    }
+
     // Coach Button availability
     const coachBtn = document.getElementById('btn-coach');
     coachBtn.disabled = !(
@@ -1285,9 +1442,9 @@ class MightyApp {
     if (count <= 0) return '';
     const items = [];
     for (let i = 0; i < count; i++) {
-      const parity = i % 2 === 0 ? 'book-odd' : 'book-even';
+      const orient = i % 2 === 0 ? 'book-v' : 'book-h';
       items.push(
-        `<span class="trick-book ${parity}"><img class="px-img" src="./assets/card-back-px.png" alt="" /></span>`
+        `<span class="trick-book ${orient}"><img class="px-img" src="./assets/card-back-px.png" alt="" /></span>`
       );
     }
     return `${items.join('')}<span class="book-count">${count}</span>`;

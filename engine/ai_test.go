@@ -84,3 +84,20 @@ func TestFullSelfPlayInvariants(t *testing.T) {
 		t.Fatalf("unbalanced bidding calibration: Ruling win rate %.1f%% outside [25%%, 92%%]", winRate*100)
 	}
 }
+
+func TestAdaptiveLevelScaling(t *testing.T) {
+	if got := ResolveEffectiveLevel(DifficultyAdaptive, 140); got != 100 {
+		t.Fatalf("expected clamp to 100, got %d", got)
+	}
+	if got := ResolveEffectiveLevel(DifficultyAdaptive, -1); got != 50 {
+		t.Fatalf("expected default 50, got %d", got)
+	}
+	rng := rand.New(rand.NewPCG(12345, 67890))
+	st := NewRound(0, 1, [5]int{}, rng, nil)
+	for _, lvl := range []int{5, 40, 75, 95} {
+		dec := ComputeDecisionWithLevel(st, st.CurrentPlayer, DifficultyAdaptive, lvl, rng)
+		if dec.Bid == nil {
+			t.Fatalf("adaptive level %d returned nil bid decision", lvl)
+		}
+	}
+}

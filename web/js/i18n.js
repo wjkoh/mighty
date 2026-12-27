@@ -42,9 +42,28 @@ export const STRINGS = {
     welcomeDifficulty: 'Bot Strength',
 
     // Difficulty
+    diffAdaptive: 'Adaptive',
     diffCasual: 'Casual',
     diffClub: 'Club',
     diffMaster: 'Master',
+
+    // Adaptive AI Tiers & Visual Scaling
+    tierRookie: 'Rookie',
+    tierParlor: 'Parlor',
+    tierClub: 'Club',
+    tierMaster: 'Master',
+    tierGrandmaster: 'Grandmaster',
+    aiModeAdaptive: 'ADAPTIVE AI',
+    aiModeLocked: 'FIXED AI',
+    aiLevelTag: '{tier} LV.{lvl}',
+    aiAdaptTitle: 'AI Intelligence Scaled',
+    aiAdaptUp: 'Your side won this hand. Bots sharpened their search for the next deal.',
+    aiAdaptDown: 'Your side lost this hand. Bots eased off slightly so you can regroup.',
+    aiAdaptMax: 'Bots are already at peak Grandmaster strength (LV.100).',
+    aiAdaptMin: 'Bots are already at entry Rookie strength (LV.0).',
+    aiAdaptTierUp: 'TIER UP: {tier}',
+    aiAdaptTierDown: 'TIER DOWN: {tier}',
+    aiAdaptFixedNote: 'Fixed {tier} mode active. Switch to Adaptive in Settings to auto-scale bots.',
 
     // HUD & Roles
     roundLabel: 'Round {n}',
@@ -261,9 +280,28 @@ export const STRINGS = {
     welcomeDifficulty: 'AI 난이도',
 
     // Difficulty
+    diffAdaptive: '자동 적응',
     diffCasual: '입문',
     diffClub: '표준',
     diffMaster: '고수',
+
+    // Adaptive AI Tiers & Visual Scaling
+    tierRookie: '입문',
+    tierParlor: '동네',
+    tierClub: '클럽',
+    tierMaster: '고수',
+    tierGrandmaster: '명인',
+    aiModeAdaptive: '자동 적응 AI',
+    aiModeLocked: '고정 AI',
+    aiLevelTag: '{tier} LV.{lvl}',
+    aiAdaptTitle: 'AI 지능 자동 조정',
+    aiAdaptUp: '이번 판을 이겼습니다. 다음 판부터 AI 탐색 깊이가 한 단계 강해집니다.',
+    aiAdaptDown: '이번 판을 아쉽게 내주었습니다. 다음 판에서는 AI 강도가 조금 완화됩니다.',
+    aiAdaptMax: 'AI가 이미 최고 명인 단계(LV.100)에 도달했습니다.',
+    aiAdaptMin: 'AI가 이미 최저 입문 단계(LV.0)입니다.',
+    aiAdaptTierUp: '티어 상승: {tier}',
+    aiAdaptTierDown: '티어 하락: {tier}',
+    aiAdaptFixedNote: '고정 {tier} 모드입니다. 설정에서 자동 적응을 켜면 승패에 따라 AI가 변합니다.',
 
     // HUD & Roles
     roundLabel: '{n}라운드',
