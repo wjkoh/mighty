@@ -6,7 +6,7 @@
   <title>Mighty (마이티) | 5-Player Korean Card Game</title>
   <meta name="description" content="Play South Korea's classic 5-player trick-taking card game Mighty (마이티) in your browser against Go WebAssembly AI bots, with a 3-minute tutorial, visual guide, and English/Korean support." />
   <meta name="theme-color" content="#191c24" />
-  <link rel="stylesheet" href="./css/style.css?v=20261227r" />
+  <link rel="stylesheet" href="./css/style.css?v=20261227s" />
 </head>
 <body>
   <!-- Full-viewport WebGL2 Balatro-Inspired Domain-Warped Liquid Plasma Vortex -->
@@ -49,34 +49,26 @@
         <span id="contract-text">Auction in Progress</span>
       </div>
 
-      <!-- Balatro-Style Color-Coded Live 20-Point Score Engine -->
+      <!-- Visual 20-Point & 10-Trick Tug-of-War -->
       <div id="score-gauge" class="score-gauge hidden">
-        <div class="score-tiles">
-          <div class="score-tile tile-ruling" id="tile-ruling">
-            <span class="tile-lbl" id="gauge-ruling-label">Ruling</span>
-            <strong class="tile-num" id="gauge-ruling-val">0</strong>
-            <span class="tile-sub" id="gauge-target-val">/ 13</span>
+        <div class="score-split-head">
+          <div class="score-side-chip side-ruling" id="tile-ruling">
+            <span class="side-lbl" id="gauge-ruling-label">Ruling</span>
+            <strong class="side-num" id="gauge-ruling-val">0</strong>
+            <span class="side-sub" id="gauge-target-val">/13</span>
           </div>
-          <div class="score-vs">VS</div>
-          <div class="score-tile tile-opp" id="tile-opp">
-            <span class="tile-lbl" id="gauge-opp-label">Opp</span>
-            <strong class="tile-num" id="gauge-opp-val">0</strong>
-            <span class="tile-sub">/ 20</span>
+          <div class="score-side-chip side-opp" id="tile-opp">
+            <strong class="side-num" id="gauge-opp-val">0</strong>
+            <span class="side-lbl" id="gauge-opp-label">Opp</span>
           </div>
         </div>
         <div class="gauge-pips" id="gauge-pips" aria-label="Points captured this hand"></div>
-        <div class="gauge-tricks-row" id="gauge-tricks-row">
-          <span class="gt-ruling" id="gt-ruling">0T</span>
-          <span class="gt-status" id="gt-status"></span>
-          <span class="gt-opp" id="gt-opp">0T</span>
-        </div>
+        <div class="trick-dots-bar" id="gauge-trick-dots" aria-label="Tricks taken this hand"></div>
       </div>
 
-      <!-- Overall Cumulative Match Standing (across rounds) -->
-      <div class="match-standings" id="match-standings">
-        <div class="ms-head" id="ms-head">Match Standing</div>
+      <!-- Visual Overall Cumulative Score Bars (across rounds) -->
+      <div class="match-standings" id="match-standings" aria-label="Cumulative match standings">
         <div class="ms-list" id="ms-list"></div>
-        <div class="ms-goal-note" id="ms-goal-note"></div>
       </div>
 
       <!-- Live AI Intelligence Meter -->
@@ -142,15 +134,14 @@
           <section class="seat seat-4" id="seat-4" data-seat="4"></section>
         </div>
 
-        <!-- Compact Mobile/Tablet Live Team Scoreboard (Ruling vs Opp Points & Tricks + Overall Match Leader) -->
+        <!-- Compact Visual Mobile/Tablet Team Bar (10-Trick Dots + 20-Point Meter) -->
         <div class="mobile-team-strip hidden" id="mobile-team-strip" aria-label="Team scoreboard">
           <div class="mts-row">
             <span class="mts-side mts-ruling" id="mts-ruling">Ruling 0/13</span>
-            <span class="mts-match" id="mts-match">Total 0</span>
+            <div class="trick-dots-bar mts-trick-dots" id="m-trick-dots" aria-hidden="true"></div>
             <span class="mts-side mts-opp" id="mts-opp">0 Opp</span>
           </div>
           <div class="gauge-pips mts-pips" id="m-pt-pips" aria-hidden="true"></div>
-          <div class="mts-goal" id="mts-goal"></div>
         </div>
 
         <!-- Dramatic Event Banner -->
@@ -203,10 +194,8 @@
                 <span class="role-badge hidden" id="seat-0-role"></span>
               </div>
               <div class="player-stats-row">
-                <span id="seat-0-tricks">0T</span>
-                <span class="dot">·</span>
-                <span id="seat-0-pts">0 pts</span>
-                <span class="dot">·</span>
+                <span id="seat-0-tricks" class="hidden"></span>
+                <span id="seat-0-pts" class="seat-pts-chip hidden"></span>
                 <span class="score-chip" id="seat-0-total">0</span>
               </div>
             </div>
@@ -379,6 +368,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=20261227r"></script>
+  <script type="module" src="./js/app.js?v=20261227s"></script>
 </body>
 </html>

@@ -1,8 +1,8 @@
 // Mighty (마이티) — Main Game Controller (Go WASM Worker + WebGL2 + SVG Cards + Bilingual Guide)
 
-import { TableGL } from './webgl/table-gl.js?v=20261227r';
-import { sound } from './audio/sound.js?v=20261227r';
-import { bgm } from './audio/bgm.js?v=20261227r';
+import { TableGL } from './webgl/table-gl.js?v=20261227s';
+import { sound } from './audio/sound.js?v=20261227s';
+import { bgm } from './audio/bgm.js?v=20261227s';
 import {
   SUIT_SPADES,
   SUIT_DIAMONDS,
@@ -18,9 +18,9 @@ import {
   getJokerCallCard,
   formatCardText,
   createCardElement,
-} from './ui/cards-svg.js?v=20261227r';
-import { GuideController, renderCardTracker } from './ui/guide.js?v=20261227r';
-import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227r';
+} from './ui/cards-svg.js?v=20261227s';
+import { GuideController, renderCardTracker } from './ui/guide.js?v=20261227s';
+import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227s';
 
 const STORAGE_KEY = 'mighty_prefs_v1';
 const SESSION_KEY = 'mighty_session_v1';
@@ -48,7 +48,7 @@ const PACE_MS = {
 // ==================== WASM WORKER RPC CLIENT ====================
 class WasmEngineClient {
   constructor() {
-    this.worker = new Worker('./js/wasm-worker.js?v=20261227r');
+    this.worker = new Worker('./js/wasm-worker.js?v=20261227s');
     this.nextId = 1;
     this.pending = new Map();
     this.fatalError = null;
@@ -1832,6 +1832,25 @@ class MightyApp {
     };
   }
 
+  buildTrickDotsHtml(rulingTricks, oppTricks) {
+    const cells = [];
+    for (let i = 0; i < 10; i++) {
+      let cls = 'tdot';
+      if (i < rulingTricks) cls += ' is-ruling';
+      else if (i >= 10 - oppTricks) cls += ' is-opp';
+      cells.push(`<span class="${cls}"></span>`);
+    }
+    return cells.join('');
+  }
+
+  buildSeatDotsHtml(count, teamCls) {
+    if (count <= 0) return '';
+    const shown = Math.min(count, 5);
+    const dots = Array.from({ length: shown }, () => `<span class="seat-dot ${teamCls}"></span>`).join('');
+    const extra = count > 5 ? `<span class="seat-pts-chip">+${count - 5}</span>` : '';
+    return `<span class="seat-trick-dots" aria-label="${count}">${dots}${extra}</span>`;
+  }
+
   renderHud() {
     const s = this.getDisplayState();
     const prog = this.getDisplayProgress();
@@ -1854,42 +1873,46 @@ class MightyApp {
         : t(L, 'contractPending');
     } else {
       pill.classList.remove('is-pending');
-      const gSym = `${SUIT_SYMBOLS[s.giruda]} ${SUIT_NAMES[L][s.giruda]}`;
+      const gSym = SUIT_SYMBOLS[s.giruda];
       let friendHtml = '';
       if (s.friendSpec) {
         let fLabel = '';
         if (s.friendSpec.type === 'no_friend') fLabel = t(L, 'friendNoFriend');
         else if (s.friendSpec.type === 'first_trick') fLabel = t(L, 'friendFirstTrick');
         else fLabel = formatCardText(s.friendSpec.card, L);
-        const revName = s.friendRevealed && s.friendPlayer >= 0 ? ` (${BOT_NAMES[L][s.friendPlayer]})` : '';
-        friendHtml = `<span class="c-friend ${s.friendRevealed ? '' : 'is-hidden'}">${t(L, 'friendLabel')}: ${fLabel}${revName}</span>`;
+        const revName = s.friendRevealed && s.friendPlayer >= 0 ? ` · ${BOT_NAMES[L][s.friendPlayer]}` : '';
+        friendHtml = `<span class="c-friend ${s.friendRevealed ? '' : 'is-hidden'}">★ ${fLabel}${revName}</span>`;
       }
-      cText.innerHTML = `<span class="c-giruda">${s.contract} ${gSym}</span><span class="c-declarer">${BOT_NAMES[L][s.declarer]}</span>${friendHtml}`;
+      cText.innerHTML = `<span class="c-giruda">${s.contract} ${gSym}</span>${friendHtml}`;
     }
 
-    // Live 20-Point Score Gauge + Trick Counts + Overall Match Standing
+    // Live 20-Point Score Gauge + 10-Trick Visual Dots + Diverging Cumulative Bars
     const gauge = document.getElementById('score-gauge');
     const mobileStrip = document.getElementById('mobile-team-strip');
     const scores = s.cumulativeScores || [0, 0, 0, 0, 0];
     const maxScore = Math.max(...scores);
     const minScore = Math.min(...scores);
     const allZero = maxScore === 0 && minScore === 0;
-    const leaderSeat = allZero ? -1 : scores.indexOf(maxScore);
+    const maxAbs = Math.max(1, ...scores.map((v) => Math.abs(v)));
     const fmtSigned = (n) => (n > 0 ? `+${n}` : String(n));
 
-    // Desktop Overall Cumulative Match Standing
-    const msHead = document.getElementById('ms-head');
+    // Desktop Visual Cumulative Score Bars
+    const msBox = document.getElementById('match-standings');
     const msList = document.getElementById('ms-list');
-    const msGoalNote = document.getElementById('ms-goal-note');
     const standSummary = this.getCumulativeStandingNote(scores, L);
-    if (msHead && msList) {
-      msHead.textContent = t(L, 'matchStandingsTitle');
+    if (msBox) msBox.title = standSummary.text;
+    if (msList) {
       msList.innerHTML = scores
         .map((val, p) => {
           const isLeader = !allZero && val === maxScore;
           const valCls = val > 0 ? 'pos' : val < 0 ? 'neg' : '';
+          const hPct = val === 0 ? 0 : Math.max(14, Math.round((Math.abs(val) / maxAbs) * 50));
+          const barHtml = val !== 0
+            ? `<span class="ms-bar-fill ${val > 0 ? 'pos' : 'neg'}" style="height:${hPct}%"></span>`
+            : '';
           return `
             <div class="ms-chip ${p === 0 ? 'is-you' : ''} ${isLeader ? 'is-leader' : ''}">
+              <div class="ms-bar-well" aria-hidden="true">${barHtml}<span class="ms-bar-mid"></span></div>
               <span class="ms-nm">${BOT_NAMES[L][p]}</span>
               <span class="ms-val ${valCls}">${fmtSigned(val)}</span>
             </div>
@@ -1897,7 +1920,6 @@ class MightyApp {
         })
         .join('');
     }
-    if (msGoalNote) msGoalNote.textContent = standSummary.text;
 
     if (s.phase === 'playing' || s.phase === 'round_end') {
       gauge.classList.remove('hidden');
@@ -1919,74 +1941,36 @@ class MightyApp {
       const mySide = this.getKnownMySide(s);
       const youTag = `<span class="mts-you-dot">${t(L, 'youSideTag')}</span>`;
       const pipsHtml = this.buildPointPipsHtml(rulingDisplay, oppDisplay, s.contract);
+      const trickDotsHtml = this.buildTrickDotsHtml(rulingTricks, oppTricks);
 
-      document.getElementById('gauge-ruling-label').textContent =
-        mySide === 'ruling' ? `${t(L, 'rulingTeam')} · ${t(L, 'youSideTag')}` : t(L, 'rulingTeam');
-      document.getElementById('gauge-opp-label').textContent =
-        mySide === 'opp' ? `${t(L, 'oppTeam')} · ${t(L, 'youSideTag')}` : t(L, 'oppTeam');
+      document.getElementById('gauge-ruling-label').textContent = t(L, 'rulingTeam');
+      document.getElementById('gauge-opp-label').textContent = t(L, 'oppTeamShort');
       document.getElementById('gauge-ruling-val').textContent = String(rulingDisplay);
-      document.getElementById('gauge-target-val').textContent = `/ ${s.contract}`;
+      document.getElementById('gauge-target-val').textContent = `/${s.contract}`;
       document.getElementById('gauge-opp-val').textContent = String(oppDisplay);
       const desktopPips = document.getElementById('gauge-pips');
       if (desktopPips) desktopPips.innerHTML = pipsHtml;
+      const desktopDots = document.getElementById('gauge-trick-dots');
+      if (desktopDots) desktopDots.innerHTML = trickDotsHtml;
       const rulingTile = document.getElementById('tile-ruling');
       if (rulingTile) rulingTile.classList.toggle('is-blazing', rulingDisplay >= s.contract);
-
-      const gtRuling = document.getElementById('gt-ruling');
-      const gtOpp = document.getElementById('gt-opp');
-      const gtStatus = document.getElementById('gt-status');
-      if (gtRuling) gtRuling.textContent = t(L, 'tricksCount', { n: rulingTricks });
-      if (gtOpp) gtOpp.textContent = t(L, 'tricksCount', { n: oppTricks });
-      if (gtStatus) {
-        gtStatus.className = 'gt-status';
-        if (rulingDisplay >= s.contract) {
-          gtStatus.textContent = t(L, 'handMadeContract');
-          gtStatus.classList.add('is-made');
-        } else if (oppDisplay > 20 - s.contract) {
-          gtStatus.textContent = t(L, 'handDefeatedContract');
-          gtStatus.classList.add('is-defeated');
-        } else {
-          gtStatus.textContent = t(L, 'handNeedPts', { n: Math.max(0, s.contract - rulingDisplay) });
-        }
-      }
 
       if (mobileStrip) {
         mobileStrip.classList.remove('hidden');
         const mtsRuling = document.getElementById('mts-ruling');
         const mtsOpp = document.getElementById('mts-opp');
-        const mtsMatch = document.getElementById('mts-match');
+        const mtsDots = document.getElementById('m-trick-dots');
         const mtsPips = document.getElementById('m-pt-pips');
         if (mtsRuling) {
-          mtsRuling.innerHTML = `${mySide === 'ruling' ? youTag : ''}${t(L, 'rulingTeam')} ${rulingDisplay}/${s.contract} · ${t(L, 'tricksCount', { n: rulingTricks })}`;
+          mtsRuling.innerHTML = `${mySide === 'ruling' ? youTag : ''}${t(L, 'rulingTeam')} ${rulingDisplay}/${s.contract}`;
         }
         if (mtsOpp) {
-          mtsOpp.innerHTML = `${t(L, 'tricksCount', { n: oppTricks })} · ${oppDisplay} ${t(L, 'oppTeamShort')}${mySide === 'opp' ? youTag : ''}`;
+          mtsOpp.innerHTML = `${oppDisplay} ${t(L, 'oppTeamShort')}${mySide === 'opp' ? youTag : ''}`;
         }
-        if (mtsMatch) {
-          if (allZero) {
-            mtsMatch.textContent = t(L, 'matchAllTied');
-            mtsMatch.className = 'mts-match';
-          } else if (scores[0] === maxScore) {
-            mtsMatch.textContent = `★ ${t(L, 'matchLeadYou', { score: fmtSigned(scores[0]) })}`;
-            mtsMatch.className = 'mts-match lead-you';
-          } else {
-            mtsMatch.textContent = t(L, 'matchLeadOther', { name: BOT_NAMES[L][leaderSeat], score: fmtSigned(maxScore) });
-            mtsMatch.className = 'mts-match lead-other';
-          }
-        }
+        if (mtsDots) mtsDots.innerHTML = trickDotsHtml;
         if (mtsPips) {
           mtsPips.classList.remove('hidden');
           mtsPips.innerHTML = pipsHtml;
-        }
-        const mtsGoal = document.getElementById('mts-goal');
-        if (mtsGoal) {
-          const roundGoal =
-            rulingDisplay >= s.contract
-              ? t(L, 'handMadeContract')
-              : oppDisplay > 20 - s.contract
-              ? t(L, 'handDefeatedContract')
-              : t(L, 'handNeedPts', { n: Math.max(0, s.contract - rulingDisplay) });
-          mtsGoal.textContent = `${roundGoal} · ${standSummary.text}`;
         }
       }
     } else {
@@ -2090,6 +2074,16 @@ class MightyApp {
         ? `<div class="seat-bubble">${this.seatBubbles[p]}</div>`
         : '';
 
+      const maxTot = Math.max(...s.cumulativeScores);
+      const minTot = Math.min(...s.cumulativeScores);
+      const hasLeader = !(maxTot === 0 && minTot === 0);
+      const isLeaderSeat = hasLeader && tot === maxTot;
+      const isRulingSeat = p === s.declarer || (s.friendRevealed && p === s.friendPlayer);
+      const ptsWon = prog.capturedByPlayer[p];
+      const dotsHtml = this.buildSeatDotsHtml(won, isRulingSeat ? 'dot-ruling' : 'dot-opp');
+      const ptsHtml = ptsWon > 0 ? `<span class="seat-pts-chip">★${ptsWon}</span>` : '';
+      const scoreHtml = `<span class="score-chip ${totCls} ${isLeaderSeat ? 'is-leader' : ''}">${tot > 0 ? `+${tot}` : tot}</span>`;
+
       seatEl.innerHTML = `
         <div class="seat-card">
           <div class="seat-avatar-wrap">
@@ -2101,10 +2095,9 @@ class MightyApp {
               ${roleHtml}
             </div>
             <div class="seat-stats">
-              <span>${t(L, 'tricksCount', { n: won })}</span>
-              <span>·</span>
-              <span>${t(L, 'ptsCount', { n: prog.capturedByPlayer[p] })}</span>
-              <span class="score-chip ${totCls}">${tot > 0 ? `+${tot}` : tot}</span>
+              ${dotsHtml}
+              ${ptsHtml}
+              ${scoreHtml}
             </div>
           </div>
         </div>
@@ -2119,8 +2112,18 @@ class MightyApp {
     p0Meta.classList.toggle('is-active', s.currentPlayer === 0 && !this.trickFreeze);
     document.getElementById('seat-0-name').textContent = BOT_NAMES[L][0];
     const won0 = s.tricksWonCount[0];
-    document.getElementById('seat-0-tricks').textContent = t(L, 'tricksCount', { n: won0 });
-    document.getElementById('seat-0-pts').textContent = t(L, 'ptsCount', { n: prog.capturedByPlayer[0] });
+    const pts0 = prog.capturedByPlayer[0];
+    const isRuling0 = s.declarer === 0 || (s.friendRevealed && s.friendPlayer === 0);
+    const t0El = document.getElementById('seat-0-tricks');
+    if (t0El) {
+      t0El.innerHTML = this.buildSeatDotsHtml(won0, isRuling0 ? 'dot-ruling' : 'dot-opp');
+      t0El.classList.toggle('hidden', won0 <= 0);
+    }
+    const p0El = document.getElementById('seat-0-pts');
+    if (p0El) {
+      p0El.textContent = pts0 > 0 ? `★${pts0}` : '';
+      p0El.classList.toggle('hidden', pts0 <= 0);
+    }
     const books0El = document.getElementById('seat-0-books');
     if (won0 > 0) {
       books0El.innerHTML = this.buildZigZagBooksHtml(won0);
@@ -2130,10 +2133,13 @@ class MightyApp {
       books0El.innerHTML = '';
       books0El.classList.add('hidden');
     }
+    const maxTot0 = Math.max(...s.cumulativeScores);
+    const minTot0 = Math.min(...s.cumulativeScores);
+    const isLeader0 = !(maxTot0 === 0 && minTot0 === 0) && s.cumulativeScores[0] === maxTot0;
     const tot0 = s.cumulativeScores[0];
     const tot0El = document.getElementById('seat-0-total');
     tot0El.textContent = tot0 > 0 ? `+${tot0}` : String(tot0);
-    tot0El.className = `score-chip ${tot0 > 0 ? 'pos' : tot0 < 0 ? 'neg' : ''}`;
+    tot0El.className = `score-chip ${tot0 > 0 ? 'pos' : tot0 < 0 ? 'neg' : ''} ${isLeader0 ? 'is-leader' : ''}`;
 
     const role0 = document.getElementById('seat-0-role');
     const isHumanSecretFriend =
