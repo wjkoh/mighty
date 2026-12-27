@@ -5,11 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Mighty (마이티) — Korean 5-Player Card Game with Go WebAssembly AI</title>
   <meta name="description" content="Play South Korea's classic 5-player trick-taking card game Mighty (마이티) in your browser against Go WebAssembly PIMC AI bots, with an interactive 3-minute tutorial, visual rulebook, and English/Korean support." />
-  <meta name="theme-color" content="#071b17" />
+  <meta name="theme-color" content="#131924" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=Noto+Sans+KR:wght@500;700;900&family=Outfit:wght@500;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
-  <!-- Full-viewport WebGL2 Celadon-Jade Salon Felt & GPU Effects -->
+  <!-- Full-viewport WebGL2 Balatro-Inspired Domain-Warped Liquid Plasma Vortex -->
   <canvas id="table-canvas" aria-hidden="true"></canvas>
 
   <!-- Loading Overlay while Go WASM boots -->
@@ -22,11 +25,11 @@
     </div>
   </div>
 
-  <!-- Main Application Shell -->
+  <!-- Main Application Shell (Balatro-Style Left Command Rail + Open Kinetic Playfield) -->
   <div id="app" class="app-shell">
-    <!-- Top Glassmorphic HUD -->
-    <header class="hud-bar">
-      <div class="hud-left">
+    <!-- Left Modular Arcade Command & Scoreboard Rail (collapses to top bar on mobile) -->
+    <aside class="hud-rail">
+      <div class="hud-brand-row">
         <button type="button" id="btn-brand" class="brand-btn" title="Home / Welcome">
           <span class="brand-mark">♠</span>
           <span class="brand-text">
@@ -34,19 +37,27 @@
             <small id="hud-round-meta">Round 1</small>
           </span>
         </button>
-
-        <!-- Contract Pill -->
-        <div id="contract-pill" class="contract-pill is-pending">
-          <span id="contract-text">Auction in Progress</span>
-        </div>
       </div>
 
-      <!-- Center Live 20-Point Score Gauge -->
+      <!-- Contract & Secret Friend Plaque -->
+      <div id="contract-pill" class="contract-pill is-pending">
+        <span id="contract-text">Auction in Progress</span>
+      </div>
+
+      <!-- Balatro-Style Color-Coded Live 20-Point Score Engine -->
       <div id="score-gauge" class="score-gauge hidden">
-        <div class="gauge-labels">
-          <span class="gauge-ruling"><em id="gauge-ruling-label">Ruling</em> <strong id="gauge-ruling-val">0</strong></span>
-          <span class="gauge-target" id="gauge-target-val">/ 13</span>
-          <span class="gauge-opp"><strong id="gauge-opp-val">0</strong> <em id="gauge-opp-label">Opp</em></span>
+        <div class="score-tiles">
+          <div class="score-tile tile-ruling" id="tile-ruling">
+            <span class="tile-lbl" id="gauge-ruling-label">Ruling</span>
+            <strong class="tile-num" id="gauge-ruling-val">0</strong>
+            <span class="tile-sub" id="gauge-target-val">/ 13</span>
+          </div>
+          <div class="score-vs">VS</div>
+          <div class="score-tile tile-opp" id="tile-opp">
+            <span class="tile-lbl" id="gauge-opp-label">Opp</span>
+            <strong class="tile-num" id="gauge-opp-val">0</strong>
+            <span class="tile-sub">/ 20</span>
+          </div>
         </div>
         <div class="gauge-track">
           <div id="gauge-bar-ruling" class="gauge-fill-ruling" style="width:0%"></div>
@@ -55,104 +66,107 @@
         </div>
       </div>
 
-      <!-- Right Action Controls -->
+      <!-- Chunky 3D Arcade Action Keys -->
       <div class="hud-actions">
-        <button type="button" id="btn-coach" class="hud-btn hud-btn-gold" disabled>
+        <button type="button" id="btn-coach" class="hud-btn hud-btn-cyan" disabled>
           <span class="ico">✦</span><span id="lbl-coach">AI Coach</span>
         </button>
-        <button type="button" id="btn-tracker" class="hud-btn">
+        <button type="button" id="btn-tracker" class="hud-btn hud-btn-indigo">
           <span class="ico">▦</span><span id="lbl-tracker">Cards</span>
         </button>
-        <button type="button" id="btn-guide" class="hud-btn">
+        <button type="button" id="btn-guide" class="hud-btn hud-btn-amber">
           <span class="ico">?</span><span id="lbl-guide">Guide</span>
         </button>
-        <button type="button" id="btn-lang" class="hud-btn hud-btn-lang" title="Switch English / 한국어">
-          EN / 한
-        </button>
-        <button type="button" id="btn-mute" class="hud-btn hud-btn-icon" aria-label="Toggle Sound" title="Sound">
-          🔊
-        </button>
-        <button type="button" id="btn-settings" class="hud-btn hud-btn-icon" aria-label="Settings" title="Settings">
-          ⚙
-        </button>
+        <div class="hud-util-row">
+          <button type="button" id="btn-lang" class="hud-btn hud-btn-slate hud-btn-lang" title="Switch English / 한국어">
+            한국어
+          </button>
+          <button type="button" id="btn-mute" class="hud-btn hud-btn-slate hud-btn-icon" aria-label="Toggle Sound" title="Sound">
+            🔊
+          </button>
+          <button type="button" id="btn-settings" class="hud-btn hud-btn-slate hud-btn-icon" aria-label="Settings" title="Settings">
+            ⚙
+          </button>
+        </div>
       </div>
-    </header>
+    </aside>
 
-    <!-- Guided Tutorial Strip (visible only during Tutorial mode) -->
-    <div id="tutorial-banner" class="tutorial-banner hidden">
-      <span class="tut-pill" id="tut-pill">GUIDED TUTORIAL</span>
-      <p id="tut-message"></p>
-      <button type="button" id="btn-tut-exit" class="btn btn-sm btn-ghost">Exit</button>
+    <!-- Main Right Playfield (Tutorial Banner + 5-Seat Arena + Player Hand Dock) -->
+    <div class="playfield-col">
+      <!-- Guided Tutorial Strip -->
+      <div id="tutorial-banner" class="tutorial-banner hidden">
+        <span class="tut-pill" id="tut-pill">GUIDED TUTORIAL</span>
+        <p id="tut-message"></p>
+        <button type="button" id="btn-tut-exit" class="btn btn-sm btn-ghost">Exit</button>
+      </div>
+
+      <!-- Main 5-Player Table Stage -->
+      <main class="table-stage" id="table-stage">
+        <!-- 4 AI Seats around upper & side arcs -->
+        <section class="seat seat-1" id="seat-1" data-seat="1"></section>
+        <section class="seat seat-2" id="seat-2" data-seat="2"></section>
+        <section class="seat seat-3" id="seat-3" data-seat="3"></section>
+        <section class="seat seat-4" id="seat-4" data-seat="4"></section>
+
+        <!-- Dramatic Event Banner -->
+        <div id="table-banner" class="table-banner hidden"></div>
+
+        <!-- Floating Kinetic Arcade Impact Popups (+3 PTS!, MIGHTY!, SNIPED!) -->
+        <div id="impact-layer" class="impact-layer" aria-hidden="true"></div>
+
+        <!-- Center Arena: Trick Cards OR Floating Phase Control Panel -->
+        <section class="center-arena" id="center-arena">
+          <div id="trick-meta-pill" class="trick-meta-pill hidden"></div>
+
+          <div id="trick-slots" class="trick-slots">
+            <div class="trick-slot slot-0" data-seat="0"></div>
+            <div class="trick-slot slot-1" data-seat="1"></div>
+            <div class="trick-slot slot-2" data-seat="2"></div>
+            <div class="trick-slot slot-3" data-seat="3"></div>
+            <div class="trick-slot slot-4" data-seat="4"></div>
+          </div>
+
+          <div id="phase-panel" class="phase-panel hidden"></div>
+        </section>
+
+        <!-- AI Coach Floating Bubble -->
+        <aside id="coach-popover" class="coach-popover hidden">
+          <div class="coach-head">
+            <strong id="coach-title">AI Coach Recommendation</strong>
+            <span id="coach-winrate" class="coach-winrate hidden"></span>
+            <button type="button" id="btn-coach-close" class="icon-close" aria-label="Close">×</button>
+          </div>
+          <p id="coach-body"></p>
+        </aside>
+
+        <!-- Optional Card Memory Tracker Drawer -->
+        <aside id="tracker-drawer" class="tracker-drawer hidden"></aside>
+      </main>
+
+      <!-- Bottom Player Dock (Seat 0: You) -->
+      <footer class="player-dock" id="player-dock">
+        <div id="hint-strip" class="hint-strip">
+          <span id="hint-strip-text"></span>
+        </div>
+
+        <div class="player-area">
+          <div class="player-meta" id="seat-0-meta">
+            <div class="player-id-row">
+              <span class="player-name" id="seat-0-name">You</span>
+              <span class="role-badge hidden" id="seat-0-role"></span>
+            </div>
+            <div class="player-stats-row">
+              <span id="seat-0-tricks">0T</span>
+              <span class="dot">·</span>
+              <span id="seat-0-pts">0 pts</span>
+              <span class="dot">·</span>
+              <span class="score-chip" id="seat-0-total">0</span>
+            </div>
+          </div>
+          <div id="player-hand" class="player-hand" role="group" aria-label="Your Hand"></div>
+        </div>
+      </footer>
     </div>
-
-    <!-- Main 5-Player Table Stage -->
-    <main class="table-stage" id="table-stage">
-      <!-- 4 AI Seats around top & sides -->
-      <section class="seat seat-1" id="seat-1" data-seat="1"></section>
-      <section class="seat seat-2" id="seat-2" data-seat="2"></section>
-      <section class="seat seat-3" id="seat-3" data-seat="3"></section>
-      <section class="seat seat-4" id="seat-4" data-seat="4"></section>
-
-      <!-- Dramatic Center Event Toast / Banner -->
-      <div id="table-banner" class="table-banner hidden"></div>
-
-      <!-- Center Arena: Trick Cards OR Floating Phase Control Panel -->
-      <section class="center-arena" id="center-arena">
-        <!-- Active Trick Info Strip (Joker Suit / Joker Call Warning) -->
-        <div id="trick-meta-pill" class="trick-meta-pill hidden"></div>
-
-        <!-- Played Cards in Current Trick (5 directional slots) -->
-        <div id="trick-slots" class="trick-slots">
-          <div class="trick-slot slot-0" data-seat="0"></div>
-          <div class="trick-slot slot-1" data-seat="1"></div>
-          <div class="trick-slot slot-2" data-seat="2"></div>
-          <div class="trick-slot slot-3" data-seat="3"></div>
-          <div class="trick-slot slot-4" data-seat="4"></div>
-        </div>
-
-        <!-- Floating Phase Panel (Bidding / Kitty / Friend / Joker Prompt) -->
-        <div id="phase-panel" class="phase-panel hidden"></div>
-      </section>
-
-      <!-- AI Coach Floating Bubble -->
-      <aside id="coach-popover" class="coach-popover hidden">
-        <div class="coach-head">
-          <strong id="coach-title">AI Coach Recommendation</strong>
-          <span id="coach-winrate" class="coach-winrate hidden"></span>
-          <button type="button" id="btn-coach-close" class="icon-close" aria-label="Close">×</button>
-        </div>
-        <p id="coach-body"></p>
-      </aside>
-
-      <!-- Optional Card Memory Tracker Drawer -->
-      <aside id="tracker-drawer" class="tracker-drawer hidden"></aside>
-    </main>
-
-    <!-- Bottom Player Dock (Seat 0: You) -->
-    <footer class="player-dock" id="player-dock">
-      <!-- Contextual Live Rule Hint Strip -->
-      <div id="hint-strip" class="hint-strip">
-        <span id="hint-strip-text"></span>
-      </div>
-
-      <!-- Player Info & Interactive Hand Fan -->
-      <div class="player-area">
-        <div class="player-meta" id="seat-0-meta">
-          <div class="player-id-row">
-            <span class="player-name" id="seat-0-name">You</span>
-            <span class="role-badge hidden" id="seat-0-role"></span>
-          </div>
-          <div class="player-stats-row">
-            <span id="seat-0-tricks">0T</span>
-            <span class="dot">·</span>
-            <span id="seat-0-pts">0 pts</span>
-            <span class="dot">·</span>
-            <span class="score-chip" id="seat-0-total">0</span>
-          </div>
-        </div>
-        <div id="player-hand" class="player-hand" role="group" aria-label="Your Hand"></div>
-      </div>
-    </footer>
   </div>
 
   <!-- Welcome / Mode Launcher Modal -->
@@ -195,7 +209,7 @@
           <strong id="w-c2-title">Jump into a Table</strong>
           <span id="w-c2-desc">Play immediately against Mina, Junho, Sora, and Taehyun with live legality hints and an on-demand AI Coach.</span>
         </button>
-        <button type="button" id="btn-start-guide" class="mode-card">
+        <button type="button" id="btn-start-guide" class="mode-card mode-guide">
           <span class="mode-ico">📖</span>
           <strong id="w-c3-title">Visual Rulebook</strong>
           <span id="w-c3-desc">Explore the interactive Giruda card-power simulator, scoring rules, tactics, and English–Korean glossary.</span>
@@ -263,6 +277,10 @@
         <label class="setting-toggle">
           <span id="s-hints-lbl">Live Rule Hint Bar</span>
           <input type="checkbox" id="chk-hints" checked />
+        </label>
+        <label class="setting-toggle">
+          <span id="s-crt-lbl">Retro Arcade CRT Scanlines</span>
+          <input type="checkbox" id="chk-crt" />
         </label>
         <label class="setting-toggle">
           <span id="s-sound-lbl">Table Sound Effects</span>

@@ -145,6 +145,7 @@ class MightyApp {
       fourColor: false,
       showBadges: true,
       showHints: true,
+      crtOn: false,
       soundOn: true,
       speed: 'normal',
       hasVisited: false,
@@ -274,6 +275,11 @@ class MightyApp {
       this.savePrefs();
       this.render();
     });
+    document.getElementById('chk-crt').addEventListener('change', (e) => {
+      this.prefs.crtOn = e.target.checked;
+      this.tableGL.setCrt(this.prefs.crtOn);
+      this.savePrefs();
+    });
     document.getElementById('chk-sound').addEventListener('change', (e) => {
       this.prefs.soundOn = e.target.checked;
       sound.setMuted(!this.prefs.soundOn);
@@ -335,6 +341,7 @@ class MightyApp {
   applyPrefsToUI() {
     const L = this.prefs.lang;
     sound.setMuted(!this.prefs.soundOn);
+    this.tableGL.setCrt(!!this.prefs.crtOn);
 
     // HUD labels
     document.getElementById('lbl-coach').textContent = t(L, 'btnCoach');
@@ -374,6 +381,7 @@ class MightyApp {
     document.getElementById('s-4c-lbl').textContent = t(L, 'settingFourColor');
     document.getElementById('s-badges-lbl').textContent = t(L, 'settingBadges');
     document.getElementById('s-hints-lbl').textContent = t(L, 'settingHintStrip');
+    document.getElementById('s-crt-lbl').textContent = t(L, 'settingCrt');
     document.getElementById('s-sound-lbl').textContent = t(L, 'settingSound');
     document.getElementById('btn-settings-tutorial').textContent = t(L, 'btnReplayTutorial');
     document.getElementById('btn-settings-new-hand').textContent = t(L, 'btnNewHand');
@@ -392,6 +400,7 @@ class MightyApp {
     document.getElementById('chk-four-color').checked = this.prefs.fourColor;
     document.getElementById('chk-badges').checked = this.prefs.showBadges;
     document.getElementById('chk-hints').checked = this.prefs.showHints;
+    document.getElementById('chk-crt').checked = !!this.prefs.crtOn;
     document.getElementById('chk-sound').checked = this.prefs.soundOn;
     document.getElementById('guide-modal-title').textContent =
       L === 'ko' ? '마이티 인터랙티브 규칙 가이드' : 'Mighty Interactive Guide';
@@ -422,6 +431,47 @@ class MightyApp {
   clearBanner() {
     clearTimeout(this.bannerTimer);
     document.getElementById('table-banner').classList.add('hidden');
+  }
+
+  triggerScreenShake(size = 'sm') {
+    const col = document.querySelector('.playfield-col');
+    if (!col) return;
+    col.classList.remove('shake-sm', 'shake-lg');
+    void col.offsetWidth;
+    col.classList.add(size === 'lg' ? 'shake-lg' : 'shake-sm');
+  }
+
+  spawnImpactPopup(text, style = 'gold', leftPct = 50, topPct = 44) {
+    const layer = document.getElementById('impact-layer');
+    if (!layer) return;
+    const el = document.createElement('div');
+    el.className = `impact-popup impact-${style}`;
+    el.style.left = `${leftPct}%`;
+    el.style.top = `${topPct}%`;
+    el.textContent = text;
+    layer.appendChild(el);
+    setTimeout(() => el.remove(), 1400);
+  }
+
+  pulseScoreTile(tileId) {
+    const el = document.getElementById(tileId);
+    if (!el) return;
+    el.classList.remove('tile-pop');
+    void el.offsetWidth;
+    el.classList.add('tile-pop');
+  }
+
+  syncTableMood() {
+    if (!this.state) return;
+    const ph = this.state.phase;
+    if (ph === 'bidding') this.tableGL.setMood('bidding');
+    else if (ph === 'kitty' || ph === 'friend') this.tableGL.setMood('kitty');
+    else if (ph === 'playing') {
+      if (this.state.trickJokerCallActive) this.tableGL.setMood('joker_call');
+      else this.tableGL.setMood('playing');
+    } else if (ph === 'round_end') {
+      this.tableGL.setMood(this.state.result?.rulingWon ? 'victory' : 'bidding');
+    }
   }
 
   hideCoach() {
@@ -710,21 +760,29 @@ class MightyApp {
     const L = this.prefs.lang;
     const actorName = BOT_NAMES[L][player];
 
-    // Trigger WebGL2 & Web Audio feedback!
+    // Trigger WebGL2, Screen Shake, Floating Arcade Popups & Web Audio feedback!
     if (ev?.type === 'mighty_play') {
       sound.mightyChord();
-      this.tableGL.triggerEffect('mighty', 0.5, 0.46);
+      this.triggerScreenShake('lg');
+      this.tableGL.triggerEffect('mighty', 0.56, 0.46);
+      this.spawnImpactPopup(L === 'ko' ? '마이티!' : 'MIGHTY!', 'gold', 50, 42);
       this.showBanner(t(L, 'bannerMighty', { name: actorName, card: move.card }), 'gold', 2400);
     } else if (ev?.type === 'joker_sniped') {
       sound.jokerCallAlert();
-      this.tableGL.triggerEffect('joker_call', 0.5, 0.46);
+      this.triggerScreenShake('lg');
+      this.tableGL.triggerEffect('joker_call', 0.56, 0.46);
+      this.spawnImpactPopup(L === 'ko' ? '조커 저격!' : 'SNIPED!', 'crimson', 50, 42);
       this.showBanner(t(L, 'bannerJokerSniped'), 'crimson', 2400);
     } else if (ev?.type === 'joker_call') {
       sound.jokerCallAlert();
+      this.triggerScreenShake('sm');
       this.tableGL.triggerEffect('joker_call', gx, gy);
+      this.spawnImpactPopup(L === 'ko' ? '조커콜!' : 'JOKER CALL!', 'crimson', 50, 38);
     } else if (ev?.type === 'joker_lead' || ev?.type === 'joker_play') {
       sound.jokerShimmer();
-      this.tableGL.triggerEffect('joker', 0.5, 0.46);
+      this.triggerScreenShake('sm');
+      this.tableGL.triggerEffect('joker', 0.56, 0.46);
+      this.spawnImpactPopup(L === 'ko' ? '조커!' : 'JOKER!', 'violet', 50, 42);
     } else if (
       nextState.giruda >= 0 &&
       nextState.giruda <= 3 &&
@@ -733,6 +791,7 @@ class MightyApp {
       this.state.trickLeadSuit !== nextState.giruda
     ) {
       sound.trumpThud();
+      this.triggerScreenShake('sm');
     } else {
       sound.cardSnap();
     }
@@ -742,6 +801,7 @@ class MightyApp {
       const [fx, fy] = SEAT_GL_COORDS[nextState.friendPlayer];
       sound.friendReveal();
       this.tableGL.triggerEffect('friend_reveal', fx, fy);
+      this.spawnImpactPopup(L === 'ko' ? '프렌드 공개!' : 'FRIEND REVEALED!', 'jade', 50, 32);
       this.showBanner(t(L, 'bannerFriendReveal', { name: fName }), 'jade', 2600);
     }
 
@@ -757,10 +817,16 @@ class MightyApp {
       await this.sleep(pace.trickPause);
       if (tok !== this.runToken) return;
 
-      sound.trickSweep();
+      sound.scoreCombo(completed.points);
       const [wx, wy] = SEAT_GL_COORDS[completed.winner] || [0.5, 0.5];
       this.tableGL.triggerEffect('trick_win', wx, wy);
       if (completed.points > 0) {
+        const ptsText = `+${completed.points} ${L === 'ko' ? '점!' : 'PTS!'}`;
+        this.spawnImpactPopup(ptsText, 'pts', 50, 48);
+        const winnerIsRuling =
+          completed.winner === this.state.declarer ||
+          (this.state.friendRevealed && completed.winner === this.state.friendPlayer);
+        this.pulseScoreTile(winnerIsRuling ? 'tile-ruling' : 'tile-opp');
         this.seatBubbles[completed.winner] = `+${completed.points} ${L === 'ko' ? '점' : 'pts'}`;
         setTimeout(() => {
           if (tok === this.runToken) {
@@ -1054,6 +1120,7 @@ class MightyApp {
   // ==================== MASTER RENDER PIPELINE ====================
   render() {
     if (!this.state) return;
+    this.syncTableMood();
     this.renderHud();
     this.updateTutorialBanner();
     this.renderSeats();
@@ -1097,9 +1164,9 @@ class MightyApp {
         else if (s.friendSpec.type === 'first_trick') fLabel = t(L, 'friendFirstTrick');
         else fLabel = formatCardText(s.friendSpec.card, L);
         const revName = s.friendRevealed && s.friendPlayer >= 0 ? ` (${BOT_NAMES[L][s.friendPlayer]})` : '';
-        friendHtml = `<span class="c-sep">·</span> <span class="c-friend ${s.friendRevealed ? '' : 'is-hidden'}">${t(L, 'friendLabel')}: ${fLabel}${revName}</span>`;
+        friendHtml = `<span class="c-friend ${s.friendRevealed ? '' : 'is-hidden'}">${t(L, 'friendLabel')}: ${fLabel}${revName}</span>`;
       }
-      cText.innerHTML = `<span class="c-giruda">${s.contract} ${gSym}</span> <span class="c-sep">·</span> ${BOT_NAMES[L][s.declarer]} ${friendHtml}`;
+      cText.innerHTML = `<span class="c-giruda">${s.contract} ${gSym}</span><span class="c-declarer">${BOT_NAMES[L][s.declarer]}</span>${friendHtml}`;
     }
 
     // Live 20-Point Score Gauge
@@ -1120,6 +1187,8 @@ class MightyApp {
       document.getElementById('gauge-bar-ruling').style.width = `${(rulingDisplay / 20) * 100}%`;
       document.getElementById('gauge-bar-opp').style.width = `${(oppDisplay / 20) * 100}%`;
       document.getElementById('gauge-marker-target').style.left = `${(s.contract / 20) * 100}%`;
+      const rulingTile = document.getElementById('tile-ruling');
+      if (rulingTile) rulingTile.classList.toggle('is-blazing', rulingDisplay >= s.contract);
     } else {
       gauge.classList.add('hidden');
     }
@@ -1663,14 +1732,18 @@ class MightyApp {
         illegalTooltip,
       });
 
-      // Gentle ergonomic fan curvature
+      // Balatro-style curved arc fan + asynchronous living breathing stagger
       const mid = (hand.length - 1) / 2;
       const offset = idx - mid;
+      const arcDrop = Math.min(18, offset * offset * 0.72);
       el.style.zIndex = String(10 + idx);
-      if (!el.classList.contains('card-selected') && !el.classList.contains('card-coach')) {
-        el.style.setProperty('--fan-rot', `${offset * 1.4}deg`);
-      }
+      el.style.setProperty('--card-idx', String(idx));
+      el.style.setProperty('--fan-rot', `${(offset * 1.9).toFixed(2)}deg`);
+      el.style.setProperty('--fan-y', `${arcDrop.toFixed(1)}px`);
 
+      el.addEventListener('pointerenter', () => {
+        if (!el.classList.contains('card-illegal')) sound.cardHover();
+      });
       el.addEventListener('click', () => this.handleHumanCardClick(card));
       container.appendChild(el);
     });
