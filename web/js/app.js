@@ -18,7 +18,7 @@ import {
   getJokerCallCard,
   formatCardText,
   createCardElement,
-} from './ui/cards-svg.js';
+} from './ui/cards-svg.js?v=20261227h';
 import { GuideController, renderCardTracker } from './ui/guide.js';
 import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227f';
 

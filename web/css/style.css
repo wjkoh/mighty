@@ -1759,16 +1759,16 @@ body {
   pointer-events: none;
 }
 
-.center-court { gap: 3px; }
+.center-court { gap: 4px; }
 
 .court-letter {
-  font-size: 28px;
+  font-size: 34px;
   font-weight: 700;
   line-height: 1;
 }
 
-.card-size-trick .court-letter { font-size: 25px; }
-.card-size-guide .court-letter { font-size: 20px; }
+.card-size-trick .court-letter { font-size: 28px; }
+.card-size-guide .court-letter { font-size: 22px; }
 
 .card-joker-art-wrap {
   position: absolute;
@@ -2725,9 +2725,11 @@ body {
   .card-size-hand .card-corner .rank { font-size: 13px; }
   .card-size-hand .card-corner .suit svg { width: 10px; height: 10px; }
   .card-size-hand .card-pt-dot { top: 4px; right: 4px; left: auto; font-size: 9px; }
-  .card-size-hand .card-center { padding-top: 12px; }
-  .card-size-hand .card-center svg { width: 20px; height: 20px; }
-  .card-size-hand .court-letter { font-size: 14px; }
+  .card-size-hand .card-center { padding-top: 10px; padding-bottom: 6px; }
+  .card-size-hand .card-center svg { width: 18px; height: 18px; }
+  .card-size-hand .center-court { gap: 1px; }
+  .card-size-hand .center-court svg { width: 14px; height: 14px; }
+  .card-size-hand .court-letter { font-size: 15px; }
   .card-size-trick { width: 56px; height: 80px; }
   .card-size-trick .corner-tl { top: 5px; left: 5px; gap: 1px; }
   .card-size-trick .corner-br { bottom: 5px; right: 5px; gap: 1px; }
