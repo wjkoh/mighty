@@ -20,7 +20,7 @@ import {
   createCardElement,
 } from './ui/cards-svg.js?v=20261227h';
 import { GuideController, renderCardTracker } from './ui/guide.js';
-import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227f';
+import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227i';
 
 const STORAGE_KEY = 'mighty_prefs_v1';
 const SESSION_KEY = 'mighty_session_v1';
@@ -2336,12 +2336,19 @@ class MightyApp {
         const hasFollow = hand0.some(
           (c) => c !== JOKER_ID && c !== mighty && cardSuit(c) === ls
         );
+        const canRuff =
+          s.giruda !== SUIT_NO_TRUMP &&
+          ls !== s.giruda &&
+          hand0.some((c) => c !== JOKER_ID && c !== mighty && cardSuit(c) === s.giruda);
+        const hasSpecial = hand0.includes(mighty) || hand0.includes(JOKER_ID);
         if (hasFollow) {
           msg = t(L, 'hintFollowSuit', { suit: ls, mighty: formatCardText(mighty, L) });
-        } else if (s.giruda === SUIT_NO_TRUMP) {
+        } else if (canRuff) {
+          msg = t(L, 'hintFollowVoid', { suit: ls, giruda: s.giruda });
+        } else if (hasSpecial) {
           msg = t(L, 'hintFollowVoidNT', { suit: ls });
         } else {
-          msg = t(L, 'hintFollowVoid', { suit: ls, giruda: s.giruda });
+          msg = t(L, 'hintFollowVoidDiscard', { suit: ls });
         }
       }
     }

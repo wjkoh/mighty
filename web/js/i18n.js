@@ -155,6 +155,7 @@ export const STRINGS = {
     hintFollowJokerCall: 'Joker Call active. Play the Joker, or Mighty if you hold it.',
     hintFollowVoid: 'Void in {suit}. Ruff with {giruda}, feed a winning ally, or discard low.',
     hintFollowVoidNT: 'Void in {suit}. Play Mighty or Joker, feed a winning ally, or discard low.',
+    hintFollowVoidDiscard: 'Void in {suit}. Feed a winning ally or discard a low card.',
     hintTrick10: 'Final trick. Remember: the Joker has 0 power on Trick 10.',
     hintBotThinking: '{name} is thinking…',
 
@@ -402,7 +403,8 @@ export const STRINGS = {
     hintFollowSuit: '{suit} 선공. 같은 무늬를 내거나 마이티({mighty}) 또는 조커를 내세요.',
     hintFollowJokerCall: '조커콜 발동 중. 조커를 내야 하며, 마이티로 피할 수 있습니다.',
     hintFollowVoid: '{suit} 무늬가 없습니다. {giruda}로 간하거나 아군에게 점수를 주고, 아니면 낮은 패를 버리세요.',
-    hintFollowVoidNT: '{suit} 무늬가 없습니다. 아군이 이기면 점수를 주고, 아니면 낮은 패를 버리세요.',
+    hintFollowVoidNT: '{suit} 무늬가 없습니다. 마이티나 조커를 내거나 아군에게 점수를 주고, 아니면 낮은 패를 버리세요.',
+    hintFollowVoidDiscard: '{suit} 무늬가 없습니다. 아군이 이기면 점수를 주고, 아니면 낮은 카드를 버리세요.',
     hintTrick10: '마지막 10턴입니다. 막구에서는 조커의 힘이 0입니다.',
     hintBotThinking: '{name} 생각 중…',
 
