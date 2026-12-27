@@ -419,6 +419,11 @@ class MightyApp {
     }
   }
 
+  clearBanner() {
+    clearTimeout(this.bannerTimer);
+    document.getElementById('table-banner').classList.add('hidden');
+  }
+
   hideCoach() {
     document.getElementById('coach-popover').classList.add('hidden');
     this.coachHighlightCards.clear();
@@ -436,6 +441,7 @@ class MightyApp {
     this.friendSelection = null;
     this.pendingJokerCard = null;
     this.pendingJokerCallCard = null;
+    this.clearBanner();
     this.hideCoach();
     this.closeModal('result-modal');
 
@@ -465,6 +471,7 @@ class MightyApp {
     this.friendSelection = null;
     this.pendingJokerCard = null;
     this.pendingJokerCallCard = null;
+    this.clearBanner();
     this.hideCoach();
     this.closeModal('result-modal');
 
