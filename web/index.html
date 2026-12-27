@@ -160,17 +160,20 @@
         </div>
 
         <div class="player-area">
-          <div class="player-meta" id="seat-0-meta">
-            <div class="player-id-row">
-              <span class="player-name" id="seat-0-name">You</span>
-              <span class="role-badge hidden" id="seat-0-role"></span>
-            </div>
-            <div class="player-stats-row">
-              <span id="seat-0-tricks">0T</span>
-              <span class="dot">·</span>
-              <span id="seat-0-pts">0 pts</span>
-              <span class="dot">·</span>
-              <span class="score-chip" id="seat-0-total">0</span>
+          <div class="player-meta-col">
+            <div id="seat-0-books" class="trick-book-stack seat-0-books hidden"></div>
+            <div class="player-meta" id="seat-0-meta">
+              <div class="player-id-row">
+                <span class="player-name" id="seat-0-name">You</span>
+                <span class="role-badge hidden" id="seat-0-role"></span>
+              </div>
+              <div class="player-stats-row">
+                <span id="seat-0-tricks">0T</span>
+                <span class="dot">·</span>
+                <span id="seat-0-pts">0 pts</span>
+                <span class="dot">·</span>
+                <span class="score-chip" id="seat-0-total">0</span>
+              </div>
             </div>
           </div>
           <div id="player-hand" class="player-hand" role="group" aria-label="Your Hand"></div>
@@ -316,6 +319,8 @@
       </div>
       <div class="settings-meta">
         <a href="https://github.com/wjkoh/mighty" target="_blank" rel="noopener noreferrer" id="s-oss-link">Open-Source Go + WebAssembly · GitHub</a>
+        <span class="meta-sep">·</span>
+        <a href="https://wjkoh.com/whist/" id="s-whist-link">Also play Classic Whist →</a>
       </div>
     </div>
   </div>

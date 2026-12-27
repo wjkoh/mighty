@@ -60,6 +60,8 @@ export const STRINGS = {
     friendFirstTrick: 'Trick 1 Winner',
     friendNoFriend: 'No Friend (×2)',
     tricksCount: '{n}T',
+    tricksWonTooltip: '{n} tricks won',
+    tricksWonTooltipOne: '1 trick won',
     ptsCount: '{n} pts',
 
     // Bidding Panel
@@ -174,6 +176,7 @@ export const STRINGS = {
     btnReplayTutorial: 'Replay 3-Min Tutorial',
     btnResetScores: 'Reset Scores',
     footerOpenSource: 'Open-Source Go + WebAssembly · GitHub',
+    footerAlsoPlay: 'Also play Classic Whist →',
 
     // Card Tracker Drawer
     trackerTitle: 'Card Memory Tracker',
@@ -276,6 +279,8 @@ export const STRINGS = {
     friendFirstTrick: '초구 프렌드',
     friendNoFriend: '노프렌드 (×2)',
     tricksCount: '{n}승',
+    tricksWonTooltip: '{n}트릭 획득',
+    tricksWonTooltipOne: '1트릭 획득',
     ptsCount: '{n}점',
 
     // Bidding Panel
@@ -390,6 +395,7 @@ export const STRINGS = {
     btnReplayTutorial: '3분 튜토리얼 다시 하기',
     btnResetScores: '누적 점수 초기화',
     footerOpenSource: '오픈소스 Go + WebAssembly · GitHub',
+    footerAlsoPlay: '정통 4인 휘스트도 해보기 →',
 
     // Card Tracker Drawer
     trackerTitle: '카드 카운팅',

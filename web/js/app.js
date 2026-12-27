@@ -413,6 +413,7 @@ class MightyApp {
     document.getElementById('btn-settings-new-hand').textContent = t(L, 'btnNewHand');
     document.getElementById('btn-settings-reset').textContent = t(L, 'btnResetScores');
     document.getElementById('s-oss-link').textContent = t(L, 'footerOpenSource');
+    document.getElementById('s-whist-link').textContent = t(L, 'footerAlsoPlay');
 
     const speedNames = { relaxed: t(L, 'speedRelaxed'), normal: t(L, 'speedNormal'), brisk: t(L, 'speedBrisk') };
     document.querySelectorAll('#settings-speed-seg button').forEach((b) => {
@@ -1280,6 +1281,18 @@ class MightyApp {
     document.getElementById('tut-message').textContent = t(L, key);
   }
 
+  buildZigZagBooksHtml(count) {
+    if (count <= 0) return '';
+    const items = [];
+    for (let i = 0; i < count; i++) {
+      const parity = i % 2 === 0 ? 'book-odd' : 'book-even';
+      items.push(
+        `<span class="trick-book ${parity}"><img class="px-img" src="./assets/card-back-px.png" alt="" /></span>`
+      );
+    }
+    return `${items.join('')}<span class="book-count">${count}</span>`;
+  }
+
   renderSeats() {
     const s = this.state;
     const L = this.prefs.lang;
@@ -1307,6 +1320,11 @@ class MightyApp {
       const backsHtml = Array.from({ length: Math.min(handLen, 10) })
         .map(() => `<span class="mini-back"><img class="px-img" src="./assets/card-back-px.png" alt="" /></span>`)
         .join('');
+      const won = s.tricksWonCount[p];
+      const booksTip = won === 1 ? t(L, 'tricksWonTooltipOne') : t(L, 'tricksWonTooltip', { n: won });
+      const booksHtml = won > 0
+        ? `<div class="trick-book-stack" title="${booksTip}">${this.buildZigZagBooksHtml(won)}</div>`
+        : '';
       const bubbleHtml = this.seatBubbles[p]
         ? `<div class="seat-bubble">${this.seatBubbles[p]}</div>`
         : '';
@@ -1322,7 +1340,7 @@ class MightyApp {
               ${roleHtml}
             </div>
             <div class="seat-stats">
-              <span>${t(L, 'tricksCount', { n: s.tricksWonCount[p] })}</span>
+              <span>${t(L, 'tricksCount', { n: won })}</span>
               <span>·</span>
               <span>${t(L, 'ptsCount', { n: this.progress.capturedByPlayer[p] })}</span>
               <span class="score-chip ${totCls}">${tot > 0 ? `+${tot}` : tot}</span>
@@ -1330,16 +1348,27 @@ class MightyApp {
           </div>
         </div>
         <div class="seat-hand-backs">${backsHtml}</div>
+        ${booksHtml}
         ${bubbleHtml}
       `;
     }
 
-    // Seat 0 (Human) meta dock
+    // Seat 0 (Human) meta dock + zig-zag won tricks stack
     const p0Meta = document.getElementById('seat-0-meta');
     p0Meta.classList.toggle('is-active', s.currentPlayer === 0 && !this.trickFreeze);
     document.getElementById('seat-0-name').textContent = BOT_NAMES[L][0];
-    document.getElementById('seat-0-tricks').textContent = t(L, 'tricksCount', { n: s.tricksWonCount[0] });
+    const won0 = s.tricksWonCount[0];
+    document.getElementById('seat-0-tricks').textContent = t(L, 'tricksCount', { n: won0 });
     document.getElementById('seat-0-pts').textContent = t(L, 'ptsCount', { n: this.progress.capturedByPlayer[0] });
+    const books0El = document.getElementById('seat-0-books');
+    if (won0 > 0) {
+      books0El.innerHTML = this.buildZigZagBooksHtml(won0);
+      books0El.title = won0 === 1 ? t(L, 'tricksWonTooltipOne') : t(L, 'tricksWonTooltip', { n: won0 });
+      books0El.classList.remove('hidden');
+    } else {
+      books0El.innerHTML = '';
+      books0El.classList.add('hidden');
+    }
     const tot0 = s.cumulativeScores[0];
     const tot0El = document.getElementById('seat-0-total');
     tot0El.textContent = tot0 > 0 ? `+${tot0}` : String(tot0);
