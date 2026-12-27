@@ -502,11 +502,15 @@ async function runSuite() {
     chromeArgs.push('--no-sandbox', '--disable-dev-shm-usage');
   }
   chromeArgs.push('about:blank');
-  const chrome = spawn(CHROME_BIN, chromeArgs, { stdio: 'ignore' });
+  let chromeStderr = '';
+  const chrome = spawn(CHROME_BIN, chromeArgs, { stdio: ['ignore', 'ignore', 'pipe'] });
+  chrome.stderr?.on('data', (chunk) => {
+    if (chromeStderr.length < 2000) chromeStderr += chunk.toString();
+  });
 
   try {
     let wsUrl = null;
-    for (let i = 0; i < 45; i++) {
+    for (let i = 0; i < 120; i++) {
       try {
         const res = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
         const pages = await res.json();
@@ -516,9 +520,9 @@ async function runSuite() {
           break;
         }
       } catch {}
-      await sleep(120);
+      await sleep(150);
     }
-    if (!wsUrl) throw new Error('Chrome DevTools failed to start');
+    if (!wsUrl) throw new Error(`Chrome DevTools failed to start (stderr: ${chromeStderr.trim()})`);
 
     const ws = new WebSocket(wsUrl);
     await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
