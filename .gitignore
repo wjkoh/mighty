@@ -1,0 +1,12 @@
+# Build artifacts (compiled in CI for GitHub Pages deploy)
+bin/
+dist/
+web/mighty.wasm
+web/wasm_exec.js
+web/assets/raw-*.png
+
+# Local tooling & OS metadata
+.direnv/
+.task/
+.DS_Store
+*.swp

@@ -1,0 +1,1733 @@
+// Mighty (마이티) — Main Game Controller (Go WASM Worker + WebGL2 + SVG Cards + Bilingual Guide)
+
+import { TableGL } from './webgl/table-gl.js';
+import { sound } from './audio/sound.js';
+import {
+  SUIT_SPADES,
+  SUIT_DIAMONDS,
+  SUIT_HEARTS,
+  SUIT_CLUBS,
+  SUIT_NO_TRUMP,
+  SUIT_SYMBOLS,
+  RANK_LABELS,
+  JOKER_ID,
+  cardSuit,
+  isPointCard,
+  getMightyCard,
+  getJokerCallCard,
+  formatCardText,
+  createCardElement,
+} from './ui/cards-svg.js';
+import { GuideController, renderCardTracker } from './ui/guide.js';
+import { STRINGS, SUIT_NAMES, BOT_NAMES, t } from './i18n.js';
+
+const STORAGE_KEY = 'mighty_prefs_v1';
+const SEAT_AVATARS = [
+  null,
+  './assets/avatar-mina.webp',
+  './assets/avatar-junho.webp',
+  './assets/avatar-sora.webp',
+  './assets/avatar-taehyun.webp',
+];
+const SEAT_GL_COORDS = [
+  [0.5, 0.82],
+  [0.14, 0.50],
+  [0.28, 0.16],
+  [0.72, 0.16],
+  [0.86, 0.50],
+];
+
+const PACE_MS = {
+  relaxed: { bid: 900, play: 820, trickPause: 1800 },
+  normal:  { bid: 620, play: 560, trickPause: 1350 },
+  brisk:   { bid: 340, play: 300, trickPause: 850 },
+};
+
+// ==================== WASM WORKER RPC CLIENT ====================
+class WasmEngineClient {
+  constructor() {
+    this.worker = new Worker('./js/wasm-worker.js');
+    this.nextId = 1;
+    this.pending = new Map();
+    this.readyPromise = new Promise((resolve, reject) => {
+      this._resolveReady = resolve;
+      this._rejectReady = reject;
+    });
+
+    this.worker.onmessage = (e) => {
+      const msg = e.data;
+      if (msg.type === 'ready') {
+        this._resolveReady();
+        return;
+      }
+      if (msg.type === 'fatal') {
+        this._rejectReady(new Error(msg.error || 'WASM fatal error'));
+        return;
+      }
+      const entry = this.pending.get(msg.id);
+      if (entry) {
+        this.pending.delete(msg.id);
+        entry.resolve(msg);
+      }
+    };
+    this.worker.onerror = (err) => {
+      this._rejectReady(new Error(err.message || 'Worker error'));
+    };
+  }
+
+  async waitReady() {
+    return this.readyPromise;
+  }
+
+  async call(req) {
+    const id = this.nextId++;
+    const msg = await new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.worker.postMessage({ id, req });
+    });
+    if (!msg.resp || !msg.resp.ok) {
+      throw new Error(msg.resp?.error || 'Go engine error');
+    }
+    return msg.resp;
+  }
+}
+
+// ==================== APPLICATION CONTROLLER ====================
+class MightyApp {
+  constructor() {
+    this.prefs = this.loadPrefs();
+    this.engine = new WasmEngineClient();
+    this.tableGL = new TableGL(document.getElementById('table-canvas'));
+
+    this.state = null;
+    this.legal = { legalCards: [], reasons: {} };
+    this.progress = { rulingPublic: 0, oppositionPublic: 0, kittyPoints: 0, capturedByPlayer: [0, 0, 0, 0, 0] };
+    this.dealMissEligible = false;
+
+    this.tutorialMode = false;
+    this.botBusy = false;
+    this.trickFreeze = null; // Frozen completed trick snapshot while animating sweep
+    this.runToken = 0; // Incremented on reset/new-hand to cancel stale async bot sleeps
+
+    // Transient interactive UI state
+    this.bidSuit = SUIT_SPADES;
+    this.bidAmt = 13;
+    this.kittySelected = new Set();
+    this.kittyNewCards = new Set();
+    this.kittyGiruda = SUIT_SPADES;
+    this.friendSelection = null; // { type, card }
+    this.pendingJokerCard = null;
+    this.pendingJokerCallCard = null;
+    this.coachHighlightCards = new Set();
+    this.seatBubbles = ['', '', '', '', ''];
+    this.bannerTimer = 0;
+
+    this.guide = new GuideController(
+      document.getElementById('guide-modal'),
+      document.getElementById('guide-body'),
+      document.getElementById('guide-tabs'),
+      {
+        getLang: () => this.prefs.lang,
+        getFourColor: () => this.prefs.fourColor,
+        onStartTutorial: () => this.startTutorial(),
+      }
+    );
+
+    this.bindUI();
+    this.applyPrefsToUI();
+    this.boot();
+  }
+
+  loadPrefs() {
+    const defaults = {
+      lang: 'en',
+      difficulty: 'club',
+      fourColor: false,
+      showBadges: true,
+      showHints: true,
+      soundOn: true,
+      speed: 'normal',
+      hasVisited: false,
+      cumulativeScores: [0, 0, 0, 0, 0],
+      roundNumber: 1,
+      dealer: 0,
+    };
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      return { ...defaults, ...saved };
+    } catch {
+      return defaults;
+    }
+  }
+
+  savePrefs() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.prefs));
+    } catch {
+      // Ignore storage quota / private mode
+    }
+  }
+
+  async boot() {
+    try {
+      await this.engine.waitReady();
+      document.getElementById('loading-overlay').classList.add('fade-out');
+
+      // Start an initial background table hand so the felt looks alive even behind the Welcome modal
+      await this.startNewRound({ silent: true, pauseBots: !this.prefs.hasVisited });
+
+      if (!this.prefs.hasVisited) {
+        this.openModal('welcome-modal');
+      } else {
+        this.advanceBotsIfNeeded();
+      }
+    } catch (err) {
+      document.getElementById('loading-text').textContent = `Engine error: ${err.message}`;
+    }
+  }
+
+  bindUI() {
+    window.addEventListener('resize', () => this.tableGL.resize());
+    window.addEventListener('pointermove', (e) => {
+      this.tableGL.setPointer(e.clientX / Math.max(window.innerWidth, 1), e.clientY / Math.max(window.innerHeight, 1));
+    });
+
+    // Top HUD controls
+    document.getElementById('btn-brand').addEventListener('click', () => this.openModal('welcome-modal'));
+    document.getElementById('btn-guide').addEventListener('click', () => this.guide.open('basics'));
+    document.getElementById('btn-guide-close').addEventListener('click', () => this.guide.close());
+    document.getElementById('btn-tracker').addEventListener('click', () => this.toggleTracker());
+    document.getElementById('btn-coach').addEventListener('click', () => this.requestCoachHint());
+    document.getElementById('btn-coach-close').addEventListener('click', () => this.hideCoach());
+    document.getElementById('btn-lang').addEventListener('click', () => {
+      this.setLanguage(this.prefs.lang === 'en' ? 'ko' : 'en');
+    });
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      this.prefs.soundOn = !this.prefs.soundOn;
+      sound.setMuted(!this.prefs.soundOn);
+      this.savePrefs();
+      this.applyPrefsToUI();
+    });
+    document.getElementById('btn-settings').addEventListener('click', () => this.openModal('settings-modal'));
+    document.getElementById('btn-settings-close').addEventListener('click', () => this.closeModal('settings-modal'));
+
+    // Welcome modal actions
+    document.querySelectorAll('[data-set-lang]').forEach((btn) => {
+      btn.addEventListener('click', () => this.setLanguage(btn.dataset.setLang));
+    });
+    document.querySelectorAll('#welcome-diff-seg button, #settings-diff-seg button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.prefs.difficulty = btn.dataset.diff;
+        this.savePrefs();
+        this.applyPrefsToUI();
+      });
+    });
+    document.getElementById('btn-start-tutorial').addEventListener('click', () => {
+      this.prefs.hasVisited = true;
+      this.savePrefs();
+      this.closeModal('welcome-modal');
+      this.startTutorial();
+    });
+    document.getElementById('btn-start-quick').addEventListener('click', () => {
+      this.prefs.hasVisited = true;
+      this.savePrefs();
+      this.closeModal('welcome-modal');
+      this.tutorialMode = false;
+      this.updateTutorialBanner();
+      this.advanceBotsIfNeeded();
+    });
+    document.getElementById('btn-start-guide').addEventListener('click', () => {
+      this.closeModal('welcome-modal');
+      this.guide.open('basics');
+    });
+
+    // Tutorial exit
+    document.getElementById('btn-tut-exit').addEventListener('click', () => {
+      this.tutorialMode = false;
+      this.updateTutorialBanner();
+      this.startNewRound();
+    });
+
+    // Settings controls
+    document.querySelectorAll('#settings-lang-seg button').forEach((btn) => {
+      btn.addEventListener('click', () => this.setLanguage(btn.dataset.lang));
+    });
+    document.querySelectorAll('#settings-speed-seg button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.prefs.speed = btn.dataset.speed;
+        this.savePrefs();
+        this.applyPrefsToUI();
+      });
+    });
+    document.getElementById('chk-four-color').addEventListener('change', (e) => {
+      this.prefs.fourColor = e.target.checked;
+      this.savePrefs();
+      this.render();
+    });
+    document.getElementById('chk-badges').addEventListener('change', (e) => {
+      this.prefs.showBadges = e.target.checked;
+      this.savePrefs();
+      this.render();
+    });
+    document.getElementById('chk-hints').addEventListener('change', (e) => {
+      this.prefs.showHints = e.target.checked;
+      this.savePrefs();
+      this.render();
+    });
+    document.getElementById('chk-sound').addEventListener('change', (e) => {
+      this.prefs.soundOn = e.target.checked;
+      sound.setMuted(!this.prefs.soundOn);
+      this.savePrefs();
+      this.applyPrefsToUI();
+    });
+    document.getElementById('btn-settings-tutorial').addEventListener('click', () => {
+      this.closeModal('settings-modal');
+      this.startTutorial();
+    });
+    document.getElementById('btn-settings-new-hand').addEventListener('click', () => {
+      this.closeModal('settings-modal');
+      this.tutorialMode = false;
+      this.startNewRound();
+    });
+    document.getElementById('btn-settings-reset').addEventListener('click', () => {
+      this.prefs.cumulativeScores = [0, 0, 0, 0, 0];
+      this.prefs.roundNumber = 1;
+      this.prefs.dealer = 0;
+      this.savePrefs();
+      this.closeModal('settings-modal');
+      this.tutorialMode = false;
+      this.startNewRound();
+    });
+
+    // Close modals when clicking backdrop (except welcome on first visit)
+    for (const id of ['guide-modal', 'settings-modal']) {
+      const el = document.getElementById(id);
+      el.addEventListener('click', (e) => {
+        if (e.target === el) this.closeModal(id);
+      });
+    }
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        this.guide.close();
+        this.closeModal('settings-modal');
+        this.hideCoach();
+      }
+    });
+  }
+
+  openModal(id) {
+    document.getElementById(id).classList.add('open');
+  }
+
+  closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+  }
+
+  setLanguage(lang) {
+    this.prefs.lang = lang === 'ko' ? 'ko' : 'en';
+    document.documentElement.lang = this.prefs.lang;
+    this.savePrefs();
+    this.applyPrefsToUI();
+    if (this.guide.isOpen()) this.guide.render();
+    this.render();
+  }
+
+  applyPrefsToUI() {
+    const L = this.prefs.lang;
+    sound.setMuted(!this.prefs.soundOn);
+
+    // HUD labels
+    document.getElementById('lbl-coach').textContent = t(L, 'btnCoach');
+    document.getElementById('lbl-tracker').textContent = t(L, 'btnTracker');
+    document.getElementById('lbl-guide').textContent = t(L, 'btnGuide');
+    document.getElementById('btn-lang').textContent = L === 'en' ? '한국어' : 'English';
+    document.getElementById('btn-mute').textContent = this.prefs.soundOn ? '🔊' : '🔇';
+
+    // Welcome text
+    document.getElementById('w-eyebrow').textContent = t(L, 'welcomeEyebrow');
+    document.getElementById('w-title').textContent = t(L, 'welcomeTitle');
+    document.getElementById('w-lead').textContent = t(L, 'welcomeLead');
+    document.getElementById('w-diff-label').textContent = t(L, 'welcomeDifficulty');
+    document.getElementById('w-c1-title').textContent = t(L, 'welcomeCard1Title');
+    document.getElementById('w-c1-desc').textContent = t(L, 'welcomeCard1Desc');
+    document.getElementById('w-c2-title').textContent = t(L, 'welcomeCard2Title');
+    document.getElementById('w-c2-desc').textContent = t(L, 'welcomeCard2Desc');
+    document.getElementById('w-c3-title').textContent = t(L, 'welcomeCard3Title');
+    document.getElementById('w-c3-desc').textContent = t(L, 'welcomeCard3Desc');
+
+    document.querySelectorAll('[data-set-lang]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.setLang === L);
+    });
+
+    // Difficulty segmented labels
+    const diffNames = { casual: t(L, 'diffCasual'), club: t(L, 'diffClub'), master: t(L, 'diffMaster') };
+    document.querySelectorAll('#welcome-diff-seg button, #settings-diff-seg button').forEach((b) => {
+      b.textContent = diffNames[b.dataset.diff];
+      b.classList.toggle('active', b.dataset.diff === this.prefs.difficulty);
+    });
+
+    // Settings text
+    document.getElementById('s-title').textContent = t(L, 'settingsTitle');
+    document.getElementById('s-diff-lbl').textContent = t(L, 'settingDifficulty');
+    document.getElementById('s-lang-lbl').textContent = t(L, 'settingLanguage');
+    document.getElementById('s-speed-lbl').textContent = t(L, 'settingSpeed');
+    document.getElementById('s-4c-lbl').textContent = t(L, 'settingFourColor');
+    document.getElementById('s-badges-lbl').textContent = t(L, 'settingBadges');
+    document.getElementById('s-hints-lbl').textContent = t(L, 'settingHintStrip');
+    document.getElementById('s-sound-lbl').textContent = t(L, 'settingSound');
+    document.getElementById('btn-settings-tutorial').textContent = t(L, 'btnReplayTutorial');
+    document.getElementById('btn-settings-new-hand').textContent = t(L, 'btnNewHand');
+    document.getElementById('btn-settings-reset').textContent = t(L, 'btnResetScores');
+    document.getElementById('s-oss-link').textContent = t(L, 'footerOpenSource');
+
+    const speedNames = { relaxed: t(L, 'speedRelaxed'), normal: t(L, 'speedNormal'), brisk: t(L, 'speedBrisk') };
+    document.querySelectorAll('#settings-speed-seg button').forEach((b) => {
+      b.textContent = speedNames[b.dataset.speed];
+      b.classList.toggle('active', b.dataset.speed === this.prefs.speed);
+    });
+    document.querySelectorAll('#settings-lang-seg button').forEach((b) => {
+      b.classList.toggle('active', b.dataset.lang === L);
+    });
+
+    document.getElementById('chk-four-color').checked = this.prefs.fourColor;
+    document.getElementById('chk-badges').checked = this.prefs.showBadges;
+    document.getElementById('chk-hints').checked = this.prefs.showHints;
+    document.getElementById('chk-sound').checked = this.prefs.soundOn;
+    document.getElementById('guide-modal-title').textContent =
+      L === 'ko' ? '마이티 인터랙티브 규칙 가이드' : 'Mighty Interactive Guide';
+    document.getElementById('tut-pill').textContent = t(L, 'tutBadge');
+    document.getElementById('btn-tut-exit').textContent = t(L, 'tutExit');
+  }
+
+  toggleTracker() {
+    const el = document.getElementById('tracker-drawer');
+    const btn = document.getElementById('btn-tracker');
+    const open = el.classList.toggle('hidden') === false;
+    btn.classList.toggle('active', open);
+    if (open) renderCardTracker(el, this.state, this.prefs.lang, this.prefs.fourColor);
+  }
+
+  showBanner(text, variant = 'gold', durationMs = 2200) {
+    const el = document.getElementById('table-banner');
+    el.textContent = text;
+    el.className = `table-banner banner-${variant}`;
+    clearTimeout(this.bannerTimer);
+    if (durationMs > 0) {
+      this.bannerTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, durationMs);
+    }
+  }
+
+  hideCoach() {
+    document.getElementById('coach-popover').classList.add('hidden');
+    this.coachHighlightCards.clear();
+    if (this.state) this.renderPlayerHand();
+  }
+
+  // ==================== ROUND LIFECYCLE ====================
+  async startNewRound({ silent = false, pauseBots = false } = {}) {
+    this.runToken++;
+    this.botBusy = false;
+    this.trickFreeze = null;
+    this.seatBubbles = ['', '', '', '', ''];
+    this.kittySelected.clear();
+    this.kittyNewCards.clear();
+    this.friendSelection = null;
+    this.pendingJokerCard = null;
+    this.pendingJokerCallCard = null;
+    this.hideCoach();
+    this.closeModal('result-modal');
+
+    const resp = await this.engine.call({
+      op: 'newRound',
+      dealer: this.prefs.dealer,
+      roundNumber: this.prefs.roundNumber,
+      cumulativeScores: this.prefs.cumulativeScores,
+    });
+    this.ingestResponse(resp);
+    this.initBidDefaults();
+    if (!silent) sound.cardDeal();
+    this.render();
+    if (!pauseBots) {
+      this.advanceBotsIfNeeded();
+    }
+  }
+
+  async startTutorial() {
+    this.runToken++;
+    this.tutorialMode = true;
+    this.botBusy = false;
+    this.trickFreeze = null;
+    this.seatBubbles = ['', '', '', '', ''];
+    this.kittySelected.clear();
+    this.kittyNewCards.clear();
+    this.friendSelection = null;
+    this.pendingJokerCard = null;
+    this.pendingJokerCallCard = null;
+    this.hideCoach();
+    this.closeModal('result-modal');
+
+    const resp = await this.engine.call({ op: 'newTutorial' });
+    this.ingestResponse(resp);
+    this.bidSuit = SUIT_HEARTS;
+    this.bidAmt = 14;
+    sound.cardDeal();
+    this.render();
+  }
+
+  ingestResponse(resp) {
+    this.state = resp.state;
+    this.legal = resp.legal || { legalCards: [], reasons: {} };
+    this.progress = resp.progress || { rulingPublic: 0, oppositionPublic: 0, kittyPoints: 0, capturedByPlayer: [0, 0, 0, 0, 0] };
+    this.dealMissEligible = !!resp.dealMissEligible;
+  }
+
+  initBidDefaults() {
+    if (!this.state) return;
+    const hb = this.state.highestBid;
+    // Choose strongest default suit in human hand (most cards)
+    const hand = this.state.hands[0] || [];
+    const counts = [0, 0, 0, 0];
+    for (const c of hand) {
+      if (c !== JOKER_ID) counts[cardSuit(c)]++;
+    }
+    let bestSuit = 0;
+    for (let s = 1; s < 4; s++) {
+      if (counts[s] > counts[bestSuit]) bestSuit = s;
+    }
+    this.bidSuit = this.tutorialMode ? SUIT_HEARTS : bestSuit;
+    this.bidAmt = this.minBidForSuit(this.bidSuit, hb) || 13;
+  }
+
+  minBidForSuit(suit, hb) {
+    const minAmt = suit === SUIT_NO_TRUMP ? 12 : 13;
+    if (!hb) return minAmt;
+    const curRank = hb.suit === SUIT_NO_TRUMP ? hb.amount * 2 : hb.amount * 2 - 1;
+    for (let a = minAmt; a <= 20; a++) {
+      const r = suit === SUIT_NO_TRUMP ? a * 2 : a * 2 - 1;
+      if (r > curRank) return a;
+    }
+    return null;
+  }
+
+  // ==================== HUMAN ACTIONS ====================
+  async submitHumanBid(action) {
+    if (this.botBusy || !this.state || this.state.phase !== 'bidding' || this.state.currentPlayer !== 0) return;
+    this.hideCoach();
+    sound.bidClick();
+
+    const resp = await this.engine.call({
+      op: 'applyBid',
+      state: this.state,
+      player: 0,
+      bid: action,
+    });
+    await this.handleBidTransition(resp, 0, action);
+  }
+
+  async handleBidTransition(resp, actor, action) {
+    const L = this.prefs.lang;
+    const name = BOT_NAMES[L][actor];
+
+    if (resp.redealReason) {
+      this.ingestResponse(resp);
+      const msg =
+        resp.redealReason === 'deal_miss'
+          ? t(L, 'bidDealMissBanner', { name })
+          : t(L, 'bidAllPassBanner');
+      this.showBanner(msg, 'crimson', 2000);
+      this.render();
+      const tok = this.runToken;
+      await this.sleep(1600);
+      if (tok !== this.runToken) return;
+      await this.startNewRound();
+      return;
+    }
+
+    if (action.type === 'bid') {
+      this.seatBubbles[actor] = `${action.amount} ${SUIT_SYMBOLS[action.suit]}`;
+    } else if (action.type === 'pass') {
+      this.seatBubbles[actor] = t(L, 'rolePassed');
+    }
+
+    const prevPhase = this.state.phase;
+    this.ingestResponse(resp);
+
+    // Did auction just finish?
+    if (prevPhase === 'bidding' && this.state.phase === 'kitty') {
+      this.seatBubbles = ['', '', '', '', ''];
+      this.kittySelected.clear();
+      this.kittyNewCards = new Set(this.state.kitty || []);
+      this.kittyGiruda = this.state.giruda;
+      this.tableGL.triggerEffect('trick_win', 0.5, 0.48);
+      sound.cardDeal();
+    } else if (this.state.phase === 'bidding' && this.state.currentPlayer === 0) {
+      // Ensure selected bid amount stays >= min legal for current suit
+      const minA = this.minBidForSuit(this.bidSuit, this.state.highestBid);
+      if (minA !== null && this.bidAmt < minA) this.bidAmt = minA;
+      else if (minA === null) {
+        // Current suit maxed out; switch to NT if available
+        const ntMin = this.minBidForSuit(SUIT_NO_TRUMP, this.state.highestBid);
+        if (ntMin !== null) {
+          this.bidSuit = SUIT_NO_TRUMP;
+          this.bidAmt = ntMin;
+        }
+      }
+    }
+
+    this.render();
+    this.advanceBotsIfNeeded();
+  }
+
+  toggleKittyCard(card) {
+    if (this.kittySelected.has(card)) {
+      this.kittySelected.delete(card);
+    } else if (this.kittySelected.size < 3) {
+      this.kittySelected.add(card);
+    }
+    sound.bidClick();
+    this.render();
+  }
+
+  async confirmHumanKitty() {
+    if (this.kittySelected.size !== 3 || !this.state || this.state.phase !== 'kitty') return;
+    this.hideCoach();
+    const discards = [...this.kittySelected];
+    const resp = await this.engine.call({
+      op: 'applyKitty',
+      state: this.state,
+      discards,
+      newGiruda: this.kittyGiruda,
+    });
+    this.kittySelected.clear();
+    this.kittyNewCards.clear();
+    this.ingestResponse(resp);
+    this.initDefaultFriendSelection();
+    sound.cardSnap();
+    this.render();
+  }
+
+  initDefaultFriendSelection() {
+    const g = this.state.giruda;
+    const mighty = getMightyCard(g);
+    const hand = this.state.hands[0] || [];
+    const buried = this.state.discardedKitty || [];
+    const own = (c) => hand.includes(c) || buried.includes(c);
+
+    if (!own(mighty)) {
+      this.friendSelection = { type: 'card', card: mighty };
+    } else if (!own(JOKER_ID)) {
+      this.friendSelection = { type: 'card', card: JOKER_ID };
+    } else if (g !== SUIT_NO_TRUMP && !own(g * 13 + 12)) {
+      this.friendSelection = { type: 'card', card: g * 13 + 12 };
+    } else {
+      this.friendSelection = { type: 'first_trick', card: -1 };
+    }
+  }
+
+  async confirmHumanFriend() {
+    if (!this.friendSelection || !this.state || this.state.phase !== 'friend') return;
+    this.hideCoach();
+    const resp = await this.engine.call({
+      op: 'applyFriend',
+      state: this.state,
+      friend: this.friendSelection,
+    });
+    this.ingestResponse(resp);
+    sound.friendReveal();
+    this.render();
+    this.advanceBotsIfNeeded();
+  }
+
+  handleHumanCardClick(card) {
+    if (!this.state || this.botBusy || this.trickFreeze) return;
+
+    if (this.state.phase === 'kitty' && this.state.declarer === 0) {
+      this.toggleKittyCard(card);
+      return;
+    }
+
+    if (this.state.phase !== 'playing' || this.state.currentPlayer !== 0) return;
+
+    if (!this.legal.legalCards.includes(card)) {
+      const reasonCode = this.legal.reasons[card];
+      if (reasonCode) {
+        this.showBanner(t(this.prefs.lang, `reason_${reasonCode}`), 'crimson', 1900);
+      }
+      return;
+    }
+
+    const isLeader = (this.state.currentTrick || []).length === 0;
+    // Leading Joker -> prompt for declared follow suit!
+    if (isLeader && card === JOKER_ID) {
+      this.pendingJokerCard = card;
+      this.pendingJokerCallCard = null;
+      this.renderPhasePanel();
+      return;
+    }
+
+    // Leading Joker Call card on Tricks 2..9 -> prompt Activate Joker Call vs Normal!
+    if (
+      isLeader &&
+      this.state.trickNumber >= 2 &&
+      this.state.trickNumber <= 9 &&
+      card === getJokerCallCard(this.state.giruda)
+    ) {
+      this.pendingJokerCallCard = card;
+      this.pendingJokerCard = null;
+      this.renderPhasePanel();
+      return;
+    }
+
+    this.executePlayMove(0, { card, jokerSuit: -1, jokerCall: false });
+  }
+
+  async executePlayMove(player, move) {
+    this.pendingJokerCard = null;
+    this.pendingJokerCallCard = null;
+    if (player === 0) this.hideCoach();
+
+    const prevTrickLen = (this.state.currentTrick || []).length;
+    const prevTrickNo = this.state.trickNumber;
+    const resp = await this.engine.call({
+      op: 'applyPlay',
+      state: this.state,
+      player,
+      move,
+    });
+
+    const nextState = resp.state;
+    const ev = nextState.lastEvent;
+    const [gx, gy] = SEAT_GL_COORDS[player] || [0.5, 0.5];
+    const L = this.prefs.lang;
+    const actorName = BOT_NAMES[L][player];
+
+    // Trigger WebGL2 & Web Audio feedback!
+    if (ev?.type === 'mighty_play') {
+      sound.mightyChord();
+      this.tableGL.triggerEffect('mighty', 0.5, 0.46);
+      this.showBanner(t(L, 'bannerMighty', { name: actorName, card: move.card }), 'gold', 2400);
+    } else if (ev?.type === 'joker_sniped') {
+      sound.jokerCallAlert();
+      this.tableGL.triggerEffect('joker_call', 0.5, 0.46);
+      this.showBanner(t(L, 'bannerJokerSniped'), 'crimson', 2400);
+    } else if (ev?.type === 'joker_call') {
+      sound.jokerCallAlert();
+      this.tableGL.triggerEffect('joker_call', gx, gy);
+    } else if (ev?.type === 'joker_lead' || ev?.type === 'joker_play') {
+      sound.jokerShimmer();
+      this.tableGL.triggerEffect('joker', 0.5, 0.46);
+    } else if (
+      nextState.giruda >= 0 &&
+      nextState.giruda <= 3 &&
+      prevTrickLen > 0 &&
+      cardSuit(move.card) === nextState.giruda &&
+      this.state.trickLeadSuit !== nextState.giruda
+    ) {
+      sound.trumpThud();
+    } else {
+      sound.cardSnap();
+    }
+
+    if (ev?.friendJustRevealed && nextState.friendPlayer >= 0) {
+      const fName = BOT_NAMES[L][nextState.friendPlayer];
+      const [fx, fy] = SEAT_GL_COORDS[nextState.friendPlayer];
+      sound.friendReveal();
+      this.tableGL.triggerEffect('friend_reveal', fx, fy);
+      this.showBanner(t(L, 'bannerFriendReveal', { name: fName }), 'jade', 2600);
+    }
+
+    // If this play completed a trick, freeze the 5 cards briefly so the player can clearly see who won!
+    if (ev?.trickCompleted) {
+      const completed = nextState.completedTricks[nextState.completedTricks.length - 1];
+      this.trickFreeze = completed;
+      this.ingestResponse(resp);
+      this.render();
+
+      const tok = this.runToken;
+      const pace = PACE_MS[this.prefs.speed] || PACE_MS.normal;
+      await this.sleep(pace.trickPause);
+      if (tok !== this.runToken) return;
+
+      sound.trickSweep();
+      const [wx, wy] = SEAT_GL_COORDS[completed.winner] || [0.5, 0.5];
+      this.tableGL.triggerEffect('trick_win', wx, wy);
+      if (completed.points > 0) {
+        this.seatBubbles[completed.winner] = `+${completed.points} ${L === 'ko' ? '점' : 'pts'}`;
+        setTimeout(() => {
+          if (tok === this.runToken) {
+            this.seatBubbles[completed.winner] = '';
+            this.renderSeats();
+          }
+        }, 1200);
+      }
+
+      this.trickFreeze = null;
+      this.render();
+
+      if (this.state.phase === 'round_end') {
+        this.handleRoundEnd();
+        return;
+      }
+      this.advanceBotsIfNeeded();
+      return;
+    }
+
+    this.ingestResponse(resp);
+    this.render();
+    this.advanceBotsIfNeeded();
+  }
+
+  // ==================== AUTOMATED BOT LOOP (IN GO WASM WORKER) ====================
+  async advanceBotsIfNeeded() {
+    if (this.botBusy || !this.state || this.trickFreeze) return;
+    if (this.state.phase === 'round_end') return;
+    if (this.state.currentPlayer === 0) return;
+
+    this.botBusy = true;
+    const tok = this.runToken;
+    const pace = PACE_MS[this.prefs.speed] || PACE_MS.normal;
+
+    try {
+      while (
+        tok === this.runToken &&
+        this.state &&
+        this.state.phase !== 'round_end' &&
+        this.state.currentPlayer !== 0 &&
+        !this.trickFreeze
+      ) {
+        const p = this.state.currentPlayer;
+        this.render(); // Show active highlight + "thinking..." hint
+
+        const delayMs = this.state.phase === 'bidding' ? pace.bid : pace.play;
+        const [decResp] = await Promise.all([
+          this.engine.call({
+            op: 'computeDecision',
+            state: this.state,
+            player: p,
+            difficulty: this.prefs.difficulty,
+          }),
+          this.sleep(delayMs),
+        ]);
+        if (tok !== this.runToken) return;
+
+        const dec = decResp.decision;
+
+        if (this.state.phase === 'bidding') {
+          let action = dec.bid.action;
+          // In Guided Tutorial, bots pass once Seat 0 bids 13+ Hearts so learner smoothly wins auction!
+          if (this.tutorialMode && this.state.highestBid && this.state.highestBid.player === 0) {
+            action = { type: 'pass' };
+          }
+          sound.bidClick();
+          const resp = await this.engine.call({
+            op: 'applyBid',
+            state: this.state,
+            player: p,
+            bid: action,
+          });
+          if (tok !== this.runToken) return;
+          this.botBusy = false;
+          await this.handleBidTransition(resp, p, action);
+          return;
+        }
+
+        if (this.state.phase === 'kitty') {
+          const kd = dec.kitty;
+          const resp = await this.engine.call({
+            op: 'applyKitty',
+            state: this.state,
+            discards: kd.discards,
+            newGiruda: kd.newGiruda,
+          });
+          if (tok !== this.runToken) return;
+          this.ingestResponse(resp);
+          sound.cardSnap();
+          this.render();
+          continue;
+        }
+
+        if (this.state.phase === 'friend') {
+          const fd = dec.friend;
+          const resp = await this.engine.call({
+            op: 'applyFriend',
+            state: this.state,
+            friend: fd.spec,
+          });
+          if (tok !== this.runToken) return;
+          this.ingestResponse(resp);
+          sound.friendReveal();
+          this.render();
+          continue;
+        }
+
+        if (this.state.phase === 'playing') {
+          const mv = dec.play.move;
+          this.botBusy = false;
+          await this.executePlayMove(p, mv);
+          return;
+        }
+      }
+    } finally {
+      if (tok === this.runToken) {
+        this.botBusy = false;
+        this.render();
+      }
+    }
+  }
+
+  // ==================== AI COACH ON-DEMAND HINT ====================
+  async requestCoachHint() {
+    if (!this.state || this.state.currentPlayer !== 0 || this.botBusy) return;
+    const btn = document.getElementById('btn-coach');
+    btn.disabled = true;
+
+    try {
+      const resp = await this.engine.call({
+        op: 'computeDecision',
+        state: this.state,
+        player: 0,
+        difficulty: 'master',
+      });
+      const dec = resp.decision;
+      const L = this.prefs.lang;
+      let text = '';
+      let winPct = -1;
+      this.coachHighlightCards.clear();
+
+      if (dec.phase === 'bidding' && dec.bid) {
+        text = t(L, dec.bid.reasonKey, dec.bid.reasonParams || {});
+        if (dec.bid.action.type === 'bid') {
+          this.bidSuit = dec.bid.action.suit;
+          this.bidAmt = dec.bid.action.amount;
+          this.renderPhasePanel();
+        }
+      } else if (dec.phase === 'kitty' && dec.kitty) {
+        text = t(L, dec.kitty.reasonKey, dec.kitty.reasonParams || {});
+        for (const c of dec.kitty.discards) this.coachHighlightCards.add(c);
+        this.renderPlayerHand();
+      } else if (dec.phase === 'friend' && dec.friend) {
+        text = t(L, dec.friend.reasonKey, dec.friend.reasonParams || {});
+        this.friendSelection = { ...dec.friend.spec };
+        this.renderPhasePanel();
+      } else if (dec.phase === 'playing' && dec.play) {
+        text = t(L, dec.play.reasonKey, dec.play.reasonParams || {});
+        if (dec.play.move.card >= 0) this.coachHighlightCards.add(dec.play.move.card);
+        winPct = dec.play.winRatePct;
+        this.renderPlayerHand();
+      }
+
+      document.getElementById('coach-title').textContent = t(L, 'coachTitle');
+      document.getElementById('coach-body').textContent = text;
+      const wrEl = document.getElementById('coach-winrate');
+      if (winPct >= 0) {
+        wrEl.textContent = t(L, 'coachWinChance', { pct: winPct });
+        wrEl.classList.remove('hidden');
+      } else {
+        wrEl.classList.add('hidden');
+      }
+      document.getElementById('coach-popover').classList.remove('hidden');
+      sound.bidClick();
+    } finally {
+      this.renderHud();
+    }
+  }
+
+  // ==================== ROUND END SUMMARY ====================
+  handleRoundEnd() {
+    const res = this.state.result;
+    if (!res) return;
+
+    if (!this.tutorialMode) {
+      this.prefs.cumulativeScores = [...this.state.cumulativeScores];
+      this.prefs.roundNumber++;
+      this.prefs.dealer = (this.prefs.dealer + 1) % 5;
+      this.savePrefs();
+    }
+
+    const humanDelta = res.deltas[0];
+    if (humanDelta > 0) {
+      sound.roundWin();
+      this.tableGL.triggerEffect('victory', 0.5, 0.45);
+    } else {
+      sound.roundLose();
+    }
+
+    const L = this.prefs.lang;
+    const card = document.getElementById('result-card');
+    const tagsHtml = (res.multiplierTags || [])
+      .map((tag) => `<span class="mult-tag">${t(L, `tag_${tag}`)}</span>`)
+      .join('');
+
+    const rowsHtml = [0, 1, 2, 3, 4]
+      .map((p) => {
+        let role = L === 'ko' ? '야당' : 'Opposition';
+        if (p === res.declarer) role = t(L, 'roleDeclarer');
+        else if (p === res.friend) role = t(L, 'roleFriend');
+        const d = res.deltas[p];
+        const dStr = d > 0 ? `+${d}` : String(d);
+        const tot = this.state.cumulativeScores[p];
+        return `
+          <tr>
+            <td><strong>${BOT_NAMES[L][p]}</strong></td>
+            <td>${role}</td>
+            <td class="num">${this.state.tricksWonCount[p]}</td>
+            <td class="num ${d >= 0 ? 'delta-pos' : 'delta-neg'}">${dStr}</td>
+            <td class="num">${tot > 0 ? `+${tot}` : tot}</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const kittyStr = (this.state.discardedKitty || [])
+      .map((c) => formatCardText(c, L))
+      .join(' · ');
+
+    card.innerHTML = `
+      <div class="result-hero ${humanDelta >= 0 ? 'won' : 'lost'}">
+        <h2>${res.rulingWon ? t(L, 'resultRulingWon') : t(L, 'resultOppWon')}</h2>
+        <p class="result-sub">${t(L, 'resultPointsSummary', {
+          ruling: res.rulingPoints,
+          contract: res.contract,
+          opp: res.oppositionPoints,
+        })}</p>
+        <div class="result-breakdown">${t(L, 'resultBreakdown', {
+          d: res.declarerTrickPts,
+          f: res.friendTrickPts,
+          k: res.kittyPts,
+          total: res.rulingPoints,
+        })}</div>
+        ${tagsHtml ? `<div class="result-tags">${tagsHtml}</div>` : ''}
+        <div class="result-breakdown">${t(L, 'resultFormula', {
+          base: res.baseUnit,
+          mult: res.multiplier,
+          unit: res.unitScore,
+        })}</div>
+      </div>
+
+      <div class="result-kitty-reveal">
+        <span>${L === 'ko' ? '주공이 버린 바닥패:' : 'Buried Kitty Cards:'}</span>
+        <strong>${kittyStr}</strong>
+      </div>
+
+      <table class="result-table">
+        <thead>
+          <tr>
+            <th>${t(L, 'resultColPlayer')}</th>
+            <th>${t(L, 'resultColRole')}</th>
+            <th class="num">${t(L, 'resultColTricks')}</th>
+            <th class="num">${t(L, 'resultColDelta')}</th>
+            <th class="num">${t(L, 'resultColTotal')}</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+
+      <div class="panel-actions" style="justify-content:center">
+        <button type="button" id="btn-next-round" class="btn btn-gold">${
+          this.tutorialMode ? t(L, 'btnQuickPlay') : t(L, 'btnNextRound')
+        }</button>
+        <button type="button" id="btn-res-guide" class="btn btn-secondary">${t(L, 'btnGuide')}</button>
+      </div>
+    `;
+
+    card.querySelector('#btn-next-round').addEventListener('click', () => {
+      this.tutorialMode = false;
+      this.updateTutorialBanner();
+      this.startNewRound();
+    });
+    card.querySelector('#btn-res-guide').addEventListener('click', () => {
+      this.guide.open('flow');
+    });
+
+    this.openModal('result-modal');
+  }
+
+  // ==================== MASTER RENDER PIPELINE ====================
+  render() {
+    if (!this.state) return;
+    this.renderHud();
+    this.updateTutorialBanner();
+    this.renderSeats();
+    this.renderTrickArena();
+    this.renderPhasePanel();
+    this.renderPlayerHand();
+    this.renderHintStrip();
+
+    const tracker = document.getElementById('tracker-drawer');
+    if (!tracker.classList.contains('hidden')) {
+      renderCardTracker(tracker, this.state, this.prefs.lang, this.prefs.fourColor);
+    }
+  }
+
+  renderHud() {
+    const s = this.state;
+    const L = this.prefs.lang;
+
+    // Round & Trick counter
+    const meta =
+      s.phase === 'playing'
+        ? `${t(L, 'roundLabel', { n: s.roundNumber })} · ${t(L, 'trickLabel', { n: s.trickNumber })}`
+        : t(L, 'roundLabel', { n: s.roundNumber });
+    document.getElementById('hud-round-meta').textContent = meta;
+
+    // Contract Pill
+    const pill = document.getElementById('contract-pill');
+    const cText = document.getElementById('contract-text');
+    if (s.declarer < 0) {
+      pill.classList.add('is-pending');
+      cText.textContent = s.highestBid
+        ? `${BOT_NAMES[L][s.highestBid.player]}: ${s.highestBid.amount} ${SUIT_SYMBOLS[s.highestBid.suit]}`
+        : t(L, 'contractPending');
+    } else {
+      pill.classList.remove('is-pending');
+      const gSym = `${SUIT_SYMBOLS[s.giruda]} ${SUIT_NAMES[L][s.giruda]}`;
+      let friendHtml = '';
+      if (s.friendSpec) {
+        let fLabel = '';
+        if (s.friendSpec.type === 'no_friend') fLabel = t(L, 'friendNoFriend');
+        else if (s.friendSpec.type === 'first_trick') fLabel = t(L, 'friendFirstTrick');
+        else fLabel = formatCardText(s.friendSpec.card, L);
+        const revName = s.friendRevealed && s.friendPlayer >= 0 ? ` (${BOT_NAMES[L][s.friendPlayer]})` : '';
+        friendHtml = `<span class="c-sep">·</span> <span class="c-friend ${s.friendRevealed ? '' : 'is-hidden'}">${t(L, 'friendLabel')}: ${fLabel}${revName}</span>`;
+      }
+      cText.innerHTML = `<span class="c-giruda">${s.contract} ${gSym}</span> <span class="c-sep">·</span> ${BOT_NAMES[L][s.declarer]} ${friendHtml}`;
+    }
+
+    // Live 20-Point Score Gauge
+    const gauge = document.getElementById('score-gauge');
+    if (s.phase === 'playing' || s.phase === 'round_end') {
+      gauge.classList.remove('hidden');
+      const rulingDisplay =
+        s.declarer === 0
+          ? this.progress.rulingPublic + this.progress.kittyPoints
+          : this.progress.rulingPublic;
+      const oppDisplay = this.progress.oppositionPublic;
+
+      document.getElementById('gauge-ruling-label').textContent = t(L, 'rulingTeam');
+      document.getElementById('gauge-opp-label').textContent = t(L, 'oppTeam');
+      document.getElementById('gauge-ruling-val').textContent = String(rulingDisplay);
+      document.getElementById('gauge-target-val').textContent = `/ ${s.contract}`;
+      document.getElementById('gauge-opp-val').textContent = String(oppDisplay);
+      document.getElementById('gauge-bar-ruling').style.width = `${(rulingDisplay / 20) * 100}%`;
+      document.getElementById('gauge-bar-opp').style.width = `${(oppDisplay / 20) * 100}%`;
+      document.getElementById('gauge-marker-target').style.left = `${(s.contract / 20) * 100}%`;
+    } else {
+      gauge.classList.add('hidden');
+    }
+
+    // Coach Button availability
+    const coachBtn = document.getElementById('btn-coach');
+    coachBtn.disabled = !(
+      s.currentPlayer === 0 &&
+      !this.botBusy &&
+      !this.trickFreeze &&
+      s.phase !== 'round_end'
+    );
+  }
+
+  updateTutorialBanner() {
+    const el = document.getElementById('tutorial-banner');
+    if (!this.tutorialMode || !this.state) {
+      el.classList.add('hidden');
+      return;
+    }
+    el.classList.remove('hidden');
+    const L = this.prefs.lang;
+    let key = 'tutStepMidgame';
+    if (this.state.phase === 'bidding') key = 'tutStepBid';
+    else if (this.state.phase === 'kitty') key = 'tutStepKitty';
+    else if (this.state.phase === 'friend') key = 'tutStepFriend';
+    else if (this.state.phase === 'playing' && this.state.trickNumber === 1) key = 'tutStepTrick1';
+    else if (this.state.phase === 'round_end') key = 'tutStepComplete';
+    document.getElementById('tut-message').textContent = t(L, key);
+  }
+
+  renderSeats() {
+    const s = this.state;
+    const L = this.prefs.lang;
+
+    for (let p = 1; p < 5; p++) {
+      const seatEl = document.getElementById(`seat-${p}`);
+      const isActive = s.currentPlayer === p && !this.trickFreeze;
+      const isPassed = s.phase === 'bidding' && s.passed[p];
+
+      seatEl.classList.toggle('is-active', isActive);
+      seatEl.classList.toggle('is-passed', isPassed);
+
+      let roleHtml = '';
+      if (s.declarer === p) {
+        roleHtml = `<span class="role-badge role-declarer">${t(L, 'roleDeclarer')}</span>`;
+      } else if (s.friendRevealed && s.friendPlayer === p) {
+        roleHtml = `<span class="role-badge role-friend">${t(L, 'roleFriend')}</span>`;
+      } else if (isPassed) {
+        roleHtml = `<span class="role-badge role-passed">${t(L, 'rolePassed')}</span>`;
+      }
+
+      const tot = s.cumulativeScores[p];
+      const totCls = tot > 0 ? 'pos' : tot < 0 ? 'neg' : '';
+      const handLen = (s.hands[p] || []).length;
+      const backsHtml = Array.from({ length: Math.min(handLen, 10) })
+        .map(() => `<span class="mini-back"><img src="./assets/card-back.webp" alt="" /></span>`)
+        .join('');
+      const bubbleHtml = this.seatBubbles[p]
+        ? `<div class="seat-bubble">${this.seatBubbles[p]}</div>`
+        : '';
+
+      seatEl.innerHTML = `
+        <div class="seat-card">
+          <div class="seat-avatar-wrap">
+            <img src="${SEAT_AVATARS[p]}" alt="${BOT_NAMES[L][p]}" />
+          </div>
+          <div class="seat-info">
+            <div class="seat-name-row">
+              <span class="seat-name">${BOT_NAMES[L][p]}</span>
+              ${roleHtml}
+            </div>
+            <div class="seat-stats">
+              <span>${t(L, 'tricksCount', { n: s.tricksWonCount[p] })}</span>
+              <span>·</span>
+              <span>${t(L, 'ptsCount', { n: this.progress.capturedByPlayer[p] })}</span>
+              <span class="score-chip ${totCls}">${tot > 0 ? `+${tot}` : tot}</span>
+            </div>
+          </div>
+        </div>
+        <div class="seat-hand-backs">${backsHtml}</div>
+        ${bubbleHtml}
+      `;
+    }
+
+    // Seat 0 (Human) meta dock
+    const p0Meta = document.getElementById('seat-0-meta');
+    p0Meta.classList.toggle('is-active', s.currentPlayer === 0 && !this.trickFreeze);
+    document.getElementById('seat-0-name').textContent = BOT_NAMES[L][0];
+    document.getElementById('seat-0-tricks').textContent = t(L, 'tricksCount', { n: s.tricksWonCount[0] });
+    document.getElementById('seat-0-pts').textContent = t(L, 'ptsCount', { n: this.progress.capturedByPlayer[0] });
+    const tot0 = s.cumulativeScores[0];
+    const tot0El = document.getElementById('seat-0-total');
+    tot0El.textContent = tot0 > 0 ? `+${tot0}` : String(tot0);
+    tot0El.className = `score-chip ${tot0 > 0 ? 'pos' : tot0 < 0 ? 'neg' : ''}`;
+
+    const role0 = document.getElementById('seat-0-role');
+    const isHumanSecretFriend =
+      !s.friendRevealed &&
+      s.declarer !== 0 &&
+      s.friendSpec?.type === 'card' &&
+      (s.hands[0] || []).includes(s.friendSpec.card);
+
+    if (s.declarer === 0) {
+      role0.textContent = t(L, 'roleDeclarer');
+      role0.className = 'role-badge role-declarer';
+    } else if (s.friendRevealed && s.friendPlayer === 0) {
+      role0.textContent = t(L, 'roleFriend');
+      role0.className = 'role-badge role-friend';
+    } else if (isHumanSecretFriend) {
+      role0.textContent = t(L, 'roleHiddenFriend');
+      role0.className = 'role-badge role-hidden-friend';
+    } else if (s.phase === 'bidding' && s.passed[0]) {
+      role0.textContent = t(L, 'rolePassed');
+      role0.className = 'role-badge role-passed';
+    } else {
+      role0.className = 'role-badge hidden';
+    }
+  }
+
+  renderTrickArena() {
+    const s = this.state;
+    const L = this.prefs.lang;
+    const metaPill = document.getElementById('trick-meta-pill');
+    const slots = document.getElementById('trick-slots');
+
+    const activePlays = this.trickFreeze ? this.trickFreeze.plays : s.currentTrick || [];
+    const showTrick = s.phase === 'playing' || !!this.trickFreeze;
+    slots.classList.toggle('hidden', !showTrick);
+
+    // Clear all 5 slots
+    for (let p = 0; p < 5; p++) {
+      const slot = slots.querySelector(`.slot-${p}`);
+      slot.innerHTML = '';
+      slot.classList.remove('is-winning');
+    }
+
+    if (!showTrick) {
+      metaPill.classList.add('hidden');
+      return;
+    }
+
+    const jokerCallActive = this.trickFreeze ? this.trickFreeze.jokerCallActive : s.trickJokerCallActive;
+    const jokerDeclSuit = this.trickFreeze ? this.trickFreeze.jokerDeclaredSuit : s.trickJokerDeclaredSuit;
+
+    if (jokerCallActive) {
+      metaPill.textContent = t(L, 'bannerJokerCall');
+      metaPill.className = 'trick-meta-pill is-joker-call';
+    } else if (jokerDeclSuit >= 0) {
+      metaPill.textContent = t(L, 'bannerJokerSuit', { suit: jokerDeclSuit });
+      metaPill.className = 'trick-meta-pill is-joker-suit';
+    } else {
+      metaPill.classList.add('hidden');
+    }
+
+    if (activePlays.length === 0) return;
+
+    // Determine currently winning seat for subtle gold ring
+    const trickNo = this.trickFreeze ? this.trickFreeze.trickNumber : s.trickNumber;
+    const leadSuit = this.trickFreeze ? this.trickFreeze.leadSuit : s.trickLeadSuit;
+    const winSeat = this.trickFreeze
+      ? this.trickFreeze.winner
+      : this.computePartialWinnerSeat(activePlays, s.giruda, trickNo, leadSuit, jokerCallActive);
+
+    for (const pl of activePlays) {
+      const slot = slots.querySelector(`.slot-${pl.player}`);
+      const cardEl = createCardElement(pl.card, {
+        giruda: s.giruda,
+        trickNumber: trickNo,
+        showBadges: this.prefs.showBadges,
+        fourColor: this.prefs.fourColor,
+        lang: L,
+        size: 'trick',
+      });
+      slot.appendChild(cardEl);
+      const tag = document.createElement('span');
+      tag.className = 'trick-seat-tag';
+      tag.textContent = BOT_NAMES[L][pl.player];
+      slot.appendChild(tag);
+      if (pl.player === winSeat) {
+        slot.classList.add('is-winning');
+      }
+    }
+  }
+
+  computePartialWinnerSeat(plays, giruda, trickNo, leadSuit, jokerCallActive) {
+    if (!plays.length) return -1;
+    const mighty = getMightyCard(giruda);
+    for (const pl of plays) if (pl.card === mighty) return pl.player;
+    if (trickNo >= 2 && trickNo <= 9 && !jokerCallActive) {
+      for (const pl of plays) if (pl.card === JOKER_ID) return pl.player;
+    }
+    if (giruda >= 0 && giruda <= 3) {
+      let best = null;
+      for (const pl of plays) {
+        if (pl.card !== JOKER_ID && cardSuit(pl.card) === giruda) {
+          if (!best || (pl.card % 13) > (best.card % 13)) best = pl;
+        }
+      }
+      if (best) return best.player;
+    }
+    if (leadSuit >= 0 && leadSuit <= 3) {
+      let best = null;
+      for (const pl of plays) {
+        if (pl.card !== JOKER_ID && cardSuit(pl.card) === leadSuit) {
+          if (!best || (pl.card % 13) > (best.card % 13)) best = pl;
+        }
+      }
+      if (best) return best.player;
+    }
+    return plays[0].player;
+  }
+
+  renderPhasePanel() {
+    const panel = document.getElementById('phase-panel');
+    const s = this.state;
+    const L = this.prefs.lang;
+
+    // 1. Sub-prompt during playing: Joker Lead Suit Declaration
+    if (s.phase === 'playing' && s.currentPlayer === 0 && this.pendingJokerCard !== null) {
+      panel.classList.remove('hidden');
+      const trick1 = s.trickNumber === 1 && s.giruda !== SUIT_NO_TRUMP;
+      const legalSuits = [0, 1, 2, 3].filter((su) => !(trick1 && su === s.giruda));
+      panel.innerHTML = `
+        <h3>${L === 'ko' ? '조커 선공 — 무늬 지정' : 'Joker Lead — Declare Suit'}</h3>
+        <p class="phase-desc">${t(L, 'jokerLeadPrompt')}${trick1 ? `<br/><em>${t(L, 'jokerLeadTrick1Note')}</em>` : ''}</p>
+        <div class="suit-picker" style="grid-template-columns:repeat(${legalSuits.length},1fr)">
+          ${legalSuits
+            .map(
+              (su) => `
+            <button type="button" class="suit-btn" data-joker-suit="${su}">
+              <span class="sym">${SUIT_SYMBOLS[su]}</span>
+              <span class="nm">${SUIT_NAMES[L][su]}</span>
+            </button>`
+            )
+            .join('')}
+        </div>
+        <div class="panel-actions">
+          <button type="button" class="btn btn-ghost" id="btn-cancel-sub">${t(L, 'btnClose')}</button>
+        </div>
+      `;
+      panel.querySelectorAll('[data-joker-suit]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const suit = Number(b.dataset.jokerSuit);
+          this.executePlayMove(0, { card: JOKER_ID, jokerSuit: suit, jokerCall: false });
+        });
+      });
+      panel.querySelector('#btn-cancel-sub').addEventListener('click', () => {
+        this.pendingJokerCard = null;
+        this.renderPhasePanel();
+      });
+      return;
+    }
+
+    // 2. Sub-prompt during playing: Joker Call Activate vs Normal
+    if (s.phase === 'playing' && s.currentPlayer === 0 && this.pendingJokerCallCard !== null) {
+      panel.classList.remove('hidden');
+      const c = this.pendingJokerCallCard;
+      panel.innerHTML = `
+        <h3>${L === 'ko' ? '조커콜 발동 확인' : 'Activate Joker Call?'}</h3>
+        <p class="phase-desc">${t(L, 'jokerCallPrompt', { card: c })}</p>
+        <div class="panel-actions">
+          <button type="button" class="btn btn-danger" id="btn-jc-yes">${t(L, 'jokerCallYes')}</button>
+          <button type="button" class="btn btn-secondary" id="btn-jc-no">${t(L, 'jokerCallNo')}</button>
+          <button type="button" class="btn btn-ghost" id="btn-jc-cancel">${t(L, 'btnClose')}</button>
+        </div>
+      `;
+      panel.querySelector('#btn-jc-yes').addEventListener('click', () =>
+        this.executePlayMove(0, { card: c, jokerSuit: -1, jokerCall: true })
+      );
+      panel.querySelector('#btn-jc-no').addEventListener('click', () =>
+        this.executePlayMove(0, { card: c, jokerSuit: -1, jokerCall: false })
+      );
+      panel.querySelector('#btn-jc-cancel').addEventListener('click', () => {
+        this.pendingJokerCallCard = null;
+        this.renderPhasePanel();
+      });
+      return;
+    }
+
+    // 3. Bidding Phase Panel
+    if (s.phase === 'bidding') {
+      panel.classList.remove('hidden');
+      const hb = s.highestBid;
+      const highestHtml = hb
+        ? `<span>${t(L, 'bidCurrentHighest')}</span><strong>${BOT_NAMES[L][hb.player]} · ${hb.amount} ${SUIT_SYMBOLS[hb.suit]} ${SUIT_NAMES[L][hb.suit]}</strong>`
+        : `<span>${t(L, 'bidNoneYet')}</span>`;
+
+      if (s.currentPlayer !== 0) {
+        panel.innerHTML = `
+          <h3>${t(L, 'bidPanelTitle')}</h3>
+          <div class="bid-highest-box">${highestHtml}</div>
+          <p class="phase-desc">${t(L, 'bidWaiting', { name: BOT_NAMES[L][s.currentPlayer] })}</p>
+        `;
+        return;
+      }
+
+      const suitBtns = [0, 1, 2, 3, 4]
+        .map((su) => {
+          const minA = this.minBidForSuit(su, hb);
+          const active = this.bidSuit === su ? 'active' : '';
+          return `
+            <button type="button" class="suit-btn ${active}" data-bid-suit="${su}" ${minA === null ? 'disabled' : ''}>
+              <span class="sym">${SUIT_SYMBOLS[su]}</span>
+              <span class="nm">${SUIT_NAMES[L][su]}</span>
+            </button>`;
+        })
+        .join('');
+
+      const minForChosen = this.minBidForSuit(this.bidSuit, hb);
+      if (minForChosen !== null && this.bidAmt < minForChosen) this.bidAmt = minForChosen;
+      const minNum = this.bidSuit === SUIT_NO_TRUMP ? 12 : 13;
+      const amtBtns = [];
+      for (let a = minNum; a <= 20; a++) {
+        const disabled = minForChosen === null || a < minForChosen;
+        amtBtns.push(
+          `<button type="button" class="amt-btn ${this.bidAmt === a && !disabled ? 'active' : ''}" data-bid-amt="${a}" ${disabled ? 'disabled' : ''}>${a}</button>`
+        );
+      }
+
+      const canBid = minForChosen !== null && this.bidAmt >= minForChosen;
+      const dmBtn = this.dealMissEligible
+        ? `<button type="button" class="btn btn-danger" id="btn-deal-miss">${t(L, 'bidBtnDealMiss')}</button>`
+        : '';
+
+      panel.innerHTML = `
+        <h3>${t(L, 'bidPanelTitle')}</h3>
+        <div class="bid-highest-box">${highestHtml}</div>
+        <span class="field-label">${t(L, 'bidChooseSuit')}</span>
+        <div class="suit-picker">${suitBtns}</div>
+        <span class="field-label">${t(L, 'bidChooseAmt')}</span>
+        <div class="amt-picker">${amtBtns.join('')}</div>
+        <div class="panel-actions">
+          <button type="button" class="btn btn-gold" id="btn-submit-bid" ${canBid ? '' : 'disabled'}>
+            ${t(L, 'bidBtnSubmit', { amount: this.bidAmt, suit: SUIT_SYMBOLS[this.bidSuit] })}
+          </button>
+          <button type="button" class="btn btn-secondary" id="btn-submit-pass">${t(L, 'bidBtnPass')}</button>
+          ${dmBtn}
+        </div>
+      `;
+
+      panel.querySelectorAll('[data-bid-suit]').forEach((b) => {
+        b.addEventListener('click', () => {
+          this.bidSuit = Number(b.dataset.bidSuit);
+          const m = this.minBidForSuit(this.bidSuit, hb);
+          if (m !== null) this.bidAmt = m;
+          this.renderPhasePanel();
+        });
+      });
+      panel.querySelectorAll('[data-bid-amt]').forEach((b) => {
+        b.addEventListener('click', () => {
+          this.bidAmt = Number(b.dataset.bidAmt);
+          this.renderPhasePanel();
+        });
+      });
+      panel.querySelector('#btn-submit-bid')?.addEventListener('click', () => {
+        this.submitHumanBid({ type: 'bid', amount: this.bidAmt, suit: this.bidSuit });
+      });
+      panel.querySelector('#btn-submit-pass')?.addEventListener('click', () => {
+        this.submitHumanBid({ type: 'pass' });
+      });
+      panel.querySelector('#btn-deal-miss')?.addEventListener('click', () => {
+        this.submitHumanBid({ type: 'deal_miss' });
+      });
+      return;
+    }
+
+    // 4. Kitty Exchange Phase Panel
+    if (s.phase === 'kitty') {
+      panel.classList.remove('hidden');
+      if (s.declarer !== 0) {
+        panel.innerHTML = `
+          <h3>${t(L, 'kittyTitle')}</h3>
+          <p class="phase-desc">${t(L, 'kittyWait', { name: BOT_NAMES[L][s.declarer] })}</p>
+        `;
+        return;
+      }
+
+      const origAmt = s.originalBid.amount;
+      const origSuit = s.originalBid.suit;
+      let banked = 0;
+      for (const c of this.kittySelected) if (isPointCard(c)) banked++;
+
+      const switchBtns = [0, 1, 2, 3, 4]
+        .map((su) => {
+          const isOrig = su === origSuit;
+          const bump = isOrig ? 0 : origSuit !== SUIT_NO_TRUMP && su === SUIT_NO_TRUMP ? 1 : 2;
+          if (!isOrig && origAmt + bump > 20) return '';
+          const newAmt = origAmt + bump;
+          const label = isOrig
+            ? t(L, 'kittyKeep', { suit: SUIT_SYMBOLS[su], amt: newAmt })
+            : t(L, 'kittySwitchCost', { suit: SUIT_SYMBOLS[su], amt: newAmt });
+          return `<button type="button" class="kitty-switch-btn ${this.kittyGiruda === su ? 'active' : ''}" data-kg="${su}">${label}</button>`;
+        })
+        .join('');
+
+      panel.innerHTML = `
+        <h3>${t(L, 'kittyTitle')}</h3>
+        <p class="phase-desc">${t(L, 'kittyDesc')}</p>
+        <div class="kitty-stats">
+          <span>${t(L, 'kittySelected', { n: this.kittySelected.size })}</span>
+          <strong>${t(L, 'kittyBanked', { pts: banked })}</strong>
+        </div>
+        <span class="field-label">${t(L, 'kittySwitchLabel')}</span>
+        <div class="kitty-switch-row">${switchBtns}</div>
+        <div class="panel-actions">
+          <button type="button" class="btn btn-gold" id="btn-confirm-kitty" ${this.kittySelected.size === 3 ? '' : 'disabled'}>
+            ${t(L, 'kittyConfirm')}
+          </button>
+        </div>
+      `;
+
+      panel.querySelectorAll('[data-kg]').forEach((b) => {
+        b.addEventListener('click', () => {
+          this.kittyGiruda = Number(b.dataset.kg);
+          this.render();
+        });
+      });
+      panel.querySelector('#btn-confirm-kitty')?.addEventListener('click', () => this.confirmHumanKitty());
+      return;
+    }
+
+    // 5. Friend Declaration Phase Panel
+    if (s.phase === 'friend') {
+      panel.classList.remove('hidden');
+      if (s.declarer !== 0) {
+        panel.innerHTML = `
+          <h3>${t(L, 'friendTitle')}</h3>
+          <p class="phase-desc">${t(L, 'friendWait', { name: BOT_NAMES[L][s.declarer] })}</p>
+        `;
+        return;
+      }
+
+      if (!this.friendSelection) this.initDefaultFriendSelection();
+      const g = s.giruda;
+      const mighty = getMightyCard(g);
+      const quickOpts = [
+        { type: 'card', card: mighty, label: t(L, 'friendOptMighty', { card: mighty }) },
+        { type: 'card', card: JOKER_ID, label: t(L, 'friendOptJoker') },
+      ];
+      if (g !== SUIT_NO_TRUMP) {
+        quickOpts.push({ type: 'card', card: g * 13 + 12, label: t(L, 'friendOptGirudaA', { card: g * 13 + 12 }) });
+        quickOpts.push({ type: 'card', card: g * 13 + 11, label: t(L, 'friendOptGirudaK', { card: g * 13 + 11 }) });
+      }
+      quickOpts.push({ type: 'first_trick', card: -1, label: t(L, 'friendOptFirstTrick') });
+      quickOpts.push({ type: 'no_friend', card: -1, label: t(L, 'friendOptNoFriend') });
+
+      const hand0 = s.hands[0] || [];
+      const buried0 = s.discardedKitty || [];
+      const selfOwned =
+        this.friendSelection.type === 'card' &&
+        (hand0.includes(this.friendSelection.card) || buried0.includes(this.friendSelection.card));
+
+      // All-cards dropdown for advanced calls (e.g., side Ace / King)
+      const allCardOptions = [];
+      allCardOptions.push(`<option value="${JOKER_ID}" ${this.friendSelection.type === 'card' && this.friendSelection.card === JOKER_ID ? 'selected' : ''}>${formatCardText(JOKER_ID, L)}</option>`);
+      for (const su of [0, 2, 3, 1]) {
+        for (let r = 12; r >= 0; r--) {
+          const cid = su * 13 + r;
+          const sel = this.friendSelection.type === 'card' && this.friendSelection.card === cid ? 'selected' : '';
+          allCardOptions.push(`<option value="${cid}" ${sel}>${SUIT_SYMBOLS[su]}${RANK_LABELS[r]}</option>`);
+        }
+      }
+
+      panel.innerHTML = `
+        <h3>${t(L, 'friendTitle')}</h3>
+        <p class="phase-desc">${t(L, 'friendDesc')}</p>
+        <span class="field-label">${t(L, 'friendQuickPicks')}</span>
+        <div class="friend-quick-grid">
+          ${quickOpts
+            .map((o, idx) => {
+              const active =
+                this.friendSelection.type === o.type &&
+                (o.type !== 'card' || this.friendSelection.card === o.card);
+              return `<button type="button" class="friend-opt-btn ${active ? 'active' : ''}" data-fq="${idx}">${o.label}</button>`;
+            })
+            .join('')}
+        </div>
+        <span class="field-label">${t(L, 'friendOtherCard')}</span>
+        <div class="friend-custom-row">
+          <select id="friend-card-select" class="friend-select">${allCardOptions.join('')}</select>
+        </div>
+        ${selfOwned ? `<div class="friend-warn">${t(L, 'friendSelfWarn')}</div>` : ''}
+        <div class="panel-actions">
+          <button type="button" class="btn btn-gold" id="btn-confirm-friend">${t(L, 'friendConfirm')}</button>
+        </div>
+      `;
+
+      panel.querySelectorAll('[data-fq]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const o = quickOpts[Number(b.dataset.fq)];
+          this.friendSelection = { type: o.type, card: o.card };
+          this.renderPhasePanel();
+        });
+      });
+      panel.querySelector('#friend-card-select').addEventListener('change', (e) => {
+        this.friendSelection = { type: 'card', card: Number(e.target.value) };
+        this.renderPhasePanel();
+      });
+      panel.querySelector('#btn-confirm-friend').addEventListener('click', () => this.confirmHumanFriend());
+      return;
+    }
+
+    // Default: hide floating panel during live trick play
+    panel.classList.add('hidden');
+  }
+
+  renderPlayerHand() {
+    const container = document.getElementById('player-hand');
+    container.innerHTML = '';
+    const s = this.state;
+    const L = this.prefs.lang;
+    const hand = s.hands[0] || [];
+    const displayGiruda = s.phase === 'kitty' && s.declarer === 0 ? this.kittyGiruda : s.giruda;
+
+    const myTurnToPlay = s.phase === 'playing' && s.currentPlayer === 0 && !this.botBusy && !this.trickFreeze;
+    const myTurnKitty = s.phase === 'kitty' && s.declarer === 0;
+
+    hand.forEach((card, idx) => {
+      let legal = true;
+      let illegalTooltip = '';
+      if (myTurnToPlay) {
+        legal = this.legal.legalCards.includes(card);
+        if (!legal) {
+          const code = this.legal.reasons[card];
+          illegalTooltip = code ? t(L, `reason_${code}`) : '';
+        }
+      }
+
+      const el = createCardElement(card, {
+        giruda: displayGiruda,
+        trickNumber: s.trickNumber,
+        showBadges: this.prefs.showBadges,
+        fourColor: this.prefs.fourColor,
+        lang: L,
+        size: 'hand',
+        isNew: myTurnKitty && this.kittyNewCards.has(card),
+        isCoach: this.coachHighlightCards.has(card),
+        isSelected: myTurnKitty && this.kittySelected.has(card),
+        legal,
+        illegalTooltip,
+      });
+
+      // Gentle ergonomic fan curvature
+      const mid = (hand.length - 1) / 2;
+      const offset = idx - mid;
+      el.style.zIndex = String(10 + idx);
+      if (!el.classList.contains('card-selected') && !el.classList.contains('card-coach')) {
+        el.style.setProperty('--fan-rot', `${offset * 1.4}deg`);
+      }
+
+      el.addEventListener('click', () => this.handleHumanCardClick(card));
+      container.appendChild(el);
+    });
+  }
+
+  renderHintStrip() {
+    const strip = document.getElementById('hint-strip');
+    if (!this.prefs.showHints || !this.state) {
+      strip.classList.add('hidden');
+      return;
+    }
+    strip.classList.remove('hidden');
+
+    const s = this.state;
+    const L = this.prefs.lang;
+    let msg = '';
+
+    if (this.trickFreeze) {
+      msg = t(L, 'bannerTrickWon', {
+        name: BOT_NAMES[L][this.trickFreeze.winner],
+        n: this.trickFreeze.trickNumber,
+        pts: this.trickFreeze.points,
+      });
+    } else if (s.currentPlayer > 0 && s.phase !== 'round_end') {
+      msg = t(L, 'hintBotThinking', { name: BOT_NAMES[L][s.currentPlayer] });
+    } else if (s.phase === 'bidding') {
+      msg = t(L, 'hintYourTurnBid');
+    } else if (s.phase === 'kitty') {
+      msg = t(L, 'hintYourTurnKitty');
+    } else if (s.phase === 'friend') {
+      msg = t(L, 'hintYourTurnFriend');
+    } else if (s.phase === 'playing' && s.currentPlayer === 0) {
+      const isLeader = (s.currentTrick || []).length === 0;
+      const mighty = getMightyCard(s.giruda);
+      const jc = getJokerCallCard(s.giruda);
+      if (s.trickNumber === 10) {
+        msg = t(L, 'hintTrick10');
+      } else if (isLeader && s.trickNumber === 1 && s.giruda !== SUIT_NO_TRUMP) {
+        msg = t(L, 'hintTrick1Lead', { giruda: s.giruda });
+      } else if (isLeader) {
+        msg = t(L, 'hintYourLead', { jokerCall: formatCardText(jc, L) });
+      } else if (s.trickJokerCallActive && (s.hands[0] || []).includes(JOKER_ID)) {
+        msg = t(L, 'hintFollowJokerCall');
+      } else {
+        const ls = s.trickLeadSuit;
+        const hasFollow = (s.hands[0] || []).some(
+          (c) => c !== JOKER_ID && c !== mighty && cardSuit(c) === ls
+        );
+        if (hasFollow) {
+          msg = t(L, 'hintFollowSuit', { suit: ls, mighty: formatCardText(mighty, L) });
+        } else {
+          msg = t(L, 'hintFollowVoid', { suit: ls, giruda: s.giruda });
+        }
+      }
+    }
+
+    document.getElementById('hint-strip-text').textContent = msg;
+  }
+
+  sleep(ms) {
+    return new Promise((r) => setTimeout(r, ms));
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  window.__mightyApp = new MightyApp();
+});

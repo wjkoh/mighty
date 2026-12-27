@@ -1,0 +1,59 @@
+version: '3'
+
+tasks:
+  fmt:
+    desc: Format Go source files
+    cmds:
+      - gofmt -w .
+
+  test:
+    desc: Run go vet and race-enabled Go unit tests
+    cmds:
+      - go vet ./...
+      - go test -race -count=1 ./...
+
+  sim:
+    desc: Run multi-core Go AI self-play benchmark and calibration
+    vars:
+      GAMES: '{{.GAMES | default "400"}}'
+    cmds:
+      - go run ./cmd/mighty-sim -games {{.GAMES}}
+
+  build:wasm:
+    desc: Compile Go engine to web/mighty.wasm and copy matching wasm_exec.js
+    cmds:
+      - GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o ./web/mighty.wasm ./cmd/mighty-wasm
+      - |
+        GOROOT="$(go env GOROOT)"
+        if [ -f "$GOROOT/lib/wasm/wasm_exec.js" ]; then
+          cp -f "$GOROOT/lib/wasm/wasm_exec.js" ./web/wasm_exec.js
+        elif [ -f "$GOROOT/misc/wasm/wasm_exec.js" ]; then
+          cp -f "$GOROOT/misc/wasm/wasm_exec.js" ./web/wasm_exec.js
+        else
+          echo "Error: wasm_exec.js not found in $GOROOT" >&2
+          exit 1
+        fi
+
+  build:
+    desc: Run Go tests and compile WebAssembly engine plus simulation CLI
+    deps: [test, "build:wasm"]
+    cmds:
+      - mkdir -p bin
+      - CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ./bin/mighty-sim ./cmd/mighty-sim
+
+  dev:
+    desc: Build WASM and serve web/ locally on http://localhost:8090
+    deps: ["build:wasm"]
+    cmds:
+      - python3 -m http.server 8090 --directory web
+
+  check:nix:
+    desc: Verify flake.nix and sandboxed Nix build stay in sync with go.mod
+    cmds:
+      - nix flake check --no-build
+      - nix build --no-link
+      - nix run . -- -version
+
+  check:all:
+    desc: Run Go tests, WASM compile, and Nix flake drift verification
+    deps: [test, "build:wasm", "check:nix"]

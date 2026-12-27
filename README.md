@@ -1,0 +1,52 @@
+# Mighty (마이티)
+
+Created: Saturday, December 26, 2026, 11:02 PM PST
+
+An open-source web edition of South Korea's classic 5-player trick-taking card game, **Mighty** (마이티), powered by a zero-dependency Go rules and PIMC AI engine compiled to WebAssembly.
+
+Play online at **[wjkoh.com/mighty](https://wjkoh.com/mighty/)**.
+
+## Highlights
+
+- **Pure Go + WebAssembly AI Engine:** All rules, card-counting belief tracking, exhaustive 286-subset Kitty discard optimization, and determinized Perfect-Information Monte Carlo search run inside a dedicated Web Worker in compiled Go WASM. Bots observe strictly legal public trick history plus their own hand, never peeking at hidden cards.
+- **English Default and Instant Korean Toggle:** Switch seamlessly between English and Korean (`한국어`) mid-hand across every prompt, legality tooltip, AI Coach explanation, and guide chapter.
+- **Built to Teach Newcomers:** Includes a curated 3-minute hands-on guided tutorial, an on-demand AI Coach explaining recommended moves, an optional card memory tracker, and a 5-tab visual rulebook featuring a live interactive Giruda card-power simulator.
+- **WebGL2 Felt Table and Custom Art:** Full-viewport WebGL2 procedural celadon-jade woven felt, brass lacquer oval inlays, GPU shockwave and particle effects, custom vector SVG playing cards with optional 4-color deck mode, bespoke Joker and Korean lacquer card-back artwork, and procedural Web Audio sound effects.
+
+## Canonical 5-Player Korean Mighty Rules Implemented
+
+- **53-Card Deck & 20 Point Cards:** 10, J, Q, K, and A across all four suits count as 1 point each; 2 through 9 and the Joker count as 0 points.
+- **Deal Miss:** Eligible with no Joker and at most 1 non-A♠ point card on the initial 10-card deal.
+- **Strict Bidding Order:** Minimum 13 suited and 12 No-Giruda (`12 NT < 13 suited < 13 NT < ... < 20 NT`).
+- **Kitty & Giruda Switch:** Declarer absorbs 3 Kitty cards and buries 3 face-down; buried point cards count toward Declarer's score. Switching Giruda raises the contract by 2 for another suit or 1 for No-Giruda.
+- **Special Cards:** Mighty shifts from A♠ to A♦ when Spades is Giruda; Joker Call shifts from 3♣ to 3♠ when Clubs is Giruda. Declarer cannot lead Giruda on Trick 1, and the Joker carries 0 power on Trick 1, Trick 10, or when sniped by an active Joker Call.
+- **Zero-Sum Scoring:** Stacking 2× multipliers for Run (20 points), Back-Run (9 or fewer Ruling points), No-Giruda, and open No-Friend.
+
+## Architecture
+
+```text
+engine/             Zero-dependency Go rules, belief tracker, PIMC AI, coach, and tutorial
+cmd/mighty-wasm/    syscall/js WebAssembly bridge compiled for Web Worker execution
+cmd/mighty-sim/     Multi-core goroutine self-play benchmark and bidding calibration CLI
+web/                WebGL2 felt shader, SVG cards, procedural Web Audio, bilingual UI and guide
+```
+
+## Quick Start
+
+With [Nix](https://nixos.org/) and [direnv](https://direnv.net/), or Go 1.24+ and [Task](https://taskfile.dev/):
+
+```bash
+# Run race-enabled Go unit tests and self-play invariants
+task test
+
+# Run 400 multi-core AI self-play hands (or benchmark Master vs. Casual)
+task sim GAMES=400
+go run ./cmd/mighty-sim -games 200 -benchmark
+
+# Compile web/mighty.wasm + wasm_exec.js and start local server on http://localhost:8090
+task dev
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).

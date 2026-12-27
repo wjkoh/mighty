@@ -1,0 +1,150 @@
+//go:build js && wasm
+
+package main
+
+import (
+	"encoding/json"
+	"math/rand/v2"
+	"syscall/js"
+
+	"github.com/wjkoh/mighty/engine"
+)
+
+type apiRequest struct {
+	Op         string            `json:"op"`
+	State      *engine.State     `json:"state,omitempty"`
+	Dealer     int               `json:"dealer,omitempty"`
+	RoundNum   int               `json:"roundNumber,omitempty"`
+	Cumulative [5]int            `json:"cumulativeScores,omitempty"`
+	Seed       uint64            `json:"seed,omitempty"`
+	Player     int               `json:"player,omitempty"`
+	Difficulty engine.Difficulty `json:"difficulty,omitempty"`
+	Bid        engine.BidAction  `json:"bid,omitempty"`
+	Discards   []engine.Card     `json:"discards,omitempty"`
+	NewGiruda  engine.Suit       `json:"newGiruda,omitempty"`
+	Friend     engine.FriendSpec `json:"friend,omitempty"`
+	Move       engine.PlayMove   `json:"move,omitempty"`
+}
+
+type apiResponse struct {
+	OK           bool                  `json:"ok"`
+	Error        string                `json:"error,omitempty"`
+	State        *engine.State         `json:"state,omitempty"`
+	RedealReason string                `json:"redealReason,omitempty"`
+	Decision     *engine.CoachDecision `json:"decision,omitempty"`
+	Legal        *engine.LegalAnalysis `json:"legal,omitempty"`
+	Progress     *engine.ScoreProgress `json:"progress,omitempty"`
+	DealMissOK   bool                  `json:"dealMissEligible,omitempty"`
+}
+
+var globalRNG = rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
+
+func handleCall(_ js.Value, args []js.Value) any {
+	if len(args) < 1 {
+		return encodeResp(apiResponse{OK: false, Error: "missing JSON request argument"})
+	}
+	var req apiRequest
+	if err := json.Unmarshal([]byte(args[0].String()), &req); err != nil {
+		return encodeResp(apiResponse{OK: false, Error: err.Error()})
+	}
+
+	rng := globalRNG
+	if req.Seed != 0 {
+		rng = rand.New(rand.NewPCG(req.Seed, req.Seed^0x9e3779b97f4a7c15))
+	}
+
+	switch req.Op {
+	case "newRound":
+		rn := req.RoundNum
+		if rn <= 0 {
+			rn = 1
+		}
+		st := engine.NewRound(req.Dealer, rn, req.Cumulative, rng, nil)
+		return encodeStateResp(st, "")
+
+	case "newTutorial":
+		st := engine.NewTutorialRound()
+		return encodeStateResp(st, "")
+
+	case "applyBid":
+		st, reason, err := engine.ApplyBid(req.State, req.Player, req.Bid)
+		if err != nil {
+			return encodeResp(apiResponse{OK: false, Error: err.Error()})
+		}
+		return encodeStateResp(st, reason)
+
+	case "applyKitty":
+		st, err := engine.ApplyKittyDiscard(req.State, req.Discards, req.NewGiruda)
+		if err != nil {
+			return encodeResp(apiResponse{OK: false, Error: err.Error()})
+		}
+		return encodeStateResp(st, "")
+
+	case "applyFriend":
+		st, err := engine.ApplyFriendSelection(req.State, req.Friend)
+		if err != nil {
+			return encodeResp(apiResponse{OK: false, Error: err.Error()})
+		}
+		return encodeStateResp(st, "")
+
+	case "applyPlay":
+		st, err := engine.ApplyPlay(req.State, req.Player, req.Move)
+		if err != nil {
+			return encodeResp(apiResponse{OK: false, Error: err.Error()})
+		}
+		return encodeStateResp(st, "")
+
+	case "computeDecision":
+		diff := req.Difficulty
+		if diff == "" {
+			diff = engine.DifficultyMaster
+		}
+		dec := engine.ComputeDecision(req.State, req.Player, diff, rng)
+		return encodeResp(apiResponse{OK: true, Decision: &dec})
+
+	case "analyzeHuman":
+		if req.State == nil {
+			return encodeResp(apiResponse{OK: false, Error: "state required"})
+		}
+		legal := engine.AnalyzeHandLegality(req.State, 0)
+		prog := req.State.Progress()
+		dm := req.State.Phase == engine.PhaseBidding && engine.IsDealMissEligible(req.State.Hands[0])
+		return encodeResp(apiResponse{
+			OK:         true,
+			Legal:      &legal,
+			Progress:   &prog,
+			DealMissOK: dm,
+		})
+
+	default:
+		return encodeResp(apiResponse{OK: false, Error: "unknown op: " + req.Op})
+	}
+}
+
+func encodeStateResp(st *engine.State, redealReason string) string {
+	legal := engine.AnalyzeHandLegality(st, 0)
+	prog := st.Progress()
+	dm := st.Phase == engine.PhaseBidding && engine.IsDealMissEligible(st.Hands[0])
+	return encodeResp(apiResponse{
+		OK:           true,
+		State:        st,
+		RedealReason: redealReason,
+		Legal:        &legal,
+		Progress:     &prog,
+		DealMissOK:   dm,
+	})
+}
+
+func encodeResp(resp apiResponse) string {
+	b, err := json.Marshal(resp)
+	if err != nil {
+		return `{"ok":false,"error":"marshal error"}`
+	}
+	return string(b)
+}
+
+func main() {
+	js.Global().Set("mightyCall", js.FuncOf(handleCall))
+	js.Global().Set("mightyReady", js.ValueOf(true))
+	select {}
+}
