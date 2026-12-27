@@ -284,9 +284,8 @@ async function playCompleteRoundAsHuman(cdp, { bidMode = 'coach', testIllegalFir
       lastActionKey = actionKey;
 
       if (bidMode === 'tutorial') {
-        // Use AI Coach once on Bidding, verify popover shows realistic <= 20.0 expectation
-        await cdp.click('#btn-coach');
-        await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'coach popover');
+        // AI Coach is ON by default — wait for automatic popover & verify realistic <= 20.0 expectation
+        await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'auto coach popover');
         const coachText = await cdp.eval(`document.getElementById('coach-body').textContent`);
         assert(coachText && !coachText.includes('{'), `Bad coach text: ${coachText}`);
         assert(!coachText.includes('20.'), `Coach expected points exceeded 20: ${coachText}`);
@@ -297,9 +296,8 @@ async function playCompleteRoundAsHuman(cdp, { bidMode = 'coach', testIllegalFir
         await cdp.click('#btn-submit-pass');
         stats.bidsClicked++;
       } else if (bidMode === 'coach') {
-        // Ask Coach and follow its recommendation via actual DOM buttons!
-        await cdp.click('#btn-coach');
-        await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'coach bid popover');
+        // Wait for always-on AI Coach and follow its recommendation via actual DOM buttons!
+        await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'auto coach bid popover');
         stats.coachUsedCount++;
         const coachBody = await cdp.eval(`document.getElementById('coach-body').textContent`);
         if (coachBody.startsWith('Declare Deal Miss') && snap.dealMissExists) {
@@ -318,9 +316,8 @@ async function playCompleteRoundAsHuman(cdp, { bidMode = 'coach', testIllegalFir
     // 2. KITTY EXCHANGE (Seat 0 Declarer)
     if (snap.phase === 'kitty' && snap.declarer === 0 && snap.confirmKittyExists) {
       assert(snap.handLen === 13, `Declarer should hold 13 cards in Kitty phase, got ${snap.handLen}`);
-      // Ask AI Coach to highlight optimal 3 discards
-      await cdp.click('#btn-coach');
-      await cdp.waitFor(`document.querySelectorAll('#player-hand .card-coach').length === 3`, '3 coach kitty cards');
+      // Always-on AI Coach automatically highlights optimal 3 discards
+      await cdp.waitFor(`document.querySelectorAll('#player-hand .card-coach').length === 3`, '3 auto coach kitty cards');
       stats.coachUsedCount++;
 
       let clickedCount = 0;
@@ -353,8 +350,7 @@ async function playCompleteRoundAsHuman(cdp, { bidMode = 'coach', testIllegalFir
 
     // 3. FRIEND SELECTION (Seat 0 Declarer)
     if (snap.phase === 'friend' && snap.declarer === 0 && snap.confirmFriendExists) {
-      await cdp.click('#btn-coach');
-      await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'coach friend popover');
+      await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'auto coach friend popover');
       stats.coachUsedCount++;
       await cdp.click('#btn-confirm-friend');
       stats.friendDone = true;
@@ -426,11 +422,10 @@ async function playCompleteRoundAsHuman(cdp, { bidMode = 'coach', testIllegalFir
         if (specialCard) playedSpecialLead = true;
       }
 
-      // Periodically query AI Coach during trick play (tricks 2 and 6) and click its highlighted card!
+      // Verify always-on AI Coach auto-appears on Trick 2, and test manual OFF on Trick 6 -> stays OFF on Trick 7 -> back ON on Trick 8!
       let playedViaCoach = false;
-      if (!playedSpecialLead && (snap.trick === 2 || snap.trick === 6)) {
-        await cdp.click('#btn-coach');
-        await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'coach play popover');
+      if (!playedSpecialLead && snap.trick === 2) {
+        await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'auto coach play popover');
         stats.coachUsedCount++;
         const clickedCoach = await cdp.eval(`(() => {
           const el = document.querySelector('#player-hand .playing-card.card-coach:not(.card-illegal)');
@@ -441,6 +436,19 @@ async function playCompleteRoundAsHuman(cdp, { bidMode = 'coach', testIllegalFir
         if (clickedCoach) {
           playedViaCoach = true;
         }
+      } else if (!playedSpecialLead && bidMode === 'tutorial' && snap.trick === 6) {
+        await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'coach on before manual off');
+        await cdp.click('#btn-coach');
+        await cdp.waitFor(`document.getElementById('coach-popover').classList.contains('hidden')`, 'coach manually turned off');
+        const isOff = await cdp.eval(`window.__mightyApp.prefs.coachOn === false`);
+        assert(isOff, 'AI Coach must turn off when user clicks toggle');
+      } else if (!playedSpecialLead && bidMode === 'tutorial' && snap.trick === 7) {
+        await sleep(220);
+        const stayedOff = await cdp.eval(`document.getElementById('coach-popover').classList.contains('hidden') && window.__mightyApp.prefs.coachOn === false`);
+        assert(stayedOff, 'AI Coach must stay off across turns once turned off manually');
+        await cdp.click('#btn-coach');
+        await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'coach manually turned back on');
+        stats.coachUsedCount++;
       }
 
       if (!playedSpecialLead && !playedViaCoach) {
