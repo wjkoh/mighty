@@ -135,10 +135,12 @@ body {
 }
 
 .loading-emblem {
-  font-size: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: var(--amber-bright);
-  text-shadow: 4px 4px 0 var(--ink-outline);
-  margin-bottom: 8px;
+  filter: drop-shadow(4px 4px 0 var(--ink-outline));
+  margin-bottom: 10px;
 }
 
 .loading-card h1 {
@@ -650,7 +652,7 @@ body {
   overflow: hidden;
   border: 3px solid var(--ink-outline);
   box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.25);
-  background: #0f241f;
+  background: #1c2130;
   flex-shrink: 0;
 }
 
@@ -1734,7 +1736,7 @@ body {
 }
 
 .welcome-art-fan .fan-back { left: 4px; top: 12px; transform: rotate(-11deg); }
-.welcome-art-fan .fan-joker { right: 2px; top: 4px; transform: rotate(7deg); background: #faf5e6; padding: 5px; object-fit: contain; }
+.welcome-art-fan .fan-joker { right: 2px; top: 4px; transform: rotate(7deg); background: #f8f3e7; padding: 8px; object-fit: contain; }
 
 .welcome-copy h2 {
   margin: 0 0 10px;
@@ -1797,7 +1799,11 @@ body {
 .mode-card.mode-primary  { background: #153533; border-color: var(--jade); }
 .mode-card.mode-guide    { background: #262545; border-color: var(--indigo); }
 
-.mode-ico { font-size: 22px; }
+.mode-ico {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+}
 .mode-card strong { font-size: 14px; color: var(--amber-bright); }
 .mode-card span:last-child { font-family: var(--font-prose); font-size: 12.5px; line-height: 1.48; color: #d8e1ef; }
 

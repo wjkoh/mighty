@@ -275,7 +275,7 @@ export class GuideController {
       desc: isKo ? '따라 내야 하는 기본 무늬' : 'Must follow if holding this suit',
     });
     steps.push({
-      rank: '⚡',
+      rank: `<svg class="px-svg" viewBox="0 0 10 12" width="10" height="12" shape-rendering="crispEdges" aria-hidden="true"><rect x="5" y="0" width="3" height="1" fill="currentColor"/><rect x="4" y="1" width="3" height="1" fill="currentColor"/><rect x="3" y="2" width="3" height="1" fill="currentColor"/><rect x="2" y="3" width="3" height="1" fill="currentColor"/><rect x="1" y="4" width="3" height="1" fill="currentColor"/><rect x="1" y="5" width="8" height="2" fill="currentColor"/><rect x="5" y="7" width="3" height="1" fill="currentColor"/><rect x="4" y="8" width="3" height="1" fill="currentColor"/><rect x="3" y="9" width="3" height="1" fill="currentColor"/><rect x="2" y="10" width="3" height="1" fill="currentColor"/><rect x="2" y="11" width="2" height="1" fill="currentColor"/></svg>`,
       card: jokerCall,
       title: isKo ? '조커콜 (선공 전용)' : 'Joker Call (Lead Only)',
       desc:

@@ -87,8 +87,9 @@ const PIXEL_SUITS = {
     '...XXXXX...',
   ],
   [SUIT_HEARTS]: [
-    '.XXX...XXX.',
-    'XXXXX.XXXXX',
+    '..XX...XX..',
+    '.XXXX.XXXX.',
+    'XXXXXXXXXXX',
     'XXXXXXXXXXX',
     'XXXXXXXXXXX',
     'XXXXXXXXXXX',
@@ -97,7 +98,6 @@ const PIXEL_SUITS = {
     '...XXXXX...',
     '....XXX....',
     '.....X.....',
-    '...........',
   ],
   [SUIT_DIAMONDS]: [
     '.....X.....',
@@ -127,19 +127,19 @@ const PIXEL_SUITS = {
   ],
 };
 
-// Authentic 15x11 Pixel-Art Royal Emblems for K, Q, J
+// Authentic 15x11 Pixel-Art Royal Emblems for K, Q, J (strictly symmetric)
 const PIXEL_KING = [
   '.O...........O.',
   '.OG...OOO...GO.',
   '.OG..OGGGO..GO.',
   '.OGG.OGGGO.GGO.',
   '.OGGGOGGGOGGGO.',
-  '.OGGGGGGGGGGO..',
-  '.OGGRGGBGGRGO..',
-  '.OGGGGGGGGGGO..',
-  '.OOOOOOOOOOOO..',
-  '..ODDDDDDDDO...',
-  '..OOOOOOOOOO...',
+  '.OGGGGGGGGGGGO.',
+  '.OGGGRGBGRGGGO.',
+  '.OGGGGGGGGGGGO.',
+  '.OOOOOOOOOOOOO.',
+  '..ODDDDDDDDDO..',
+  '..OOOOOOOOOOO..',
 ];
 
 const PIXEL_QUEEN = [

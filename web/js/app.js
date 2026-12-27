@@ -348,7 +348,9 @@ class MightyApp {
     document.getElementById('lbl-tracker').textContent = t(L, 'btnTracker');
     document.getElementById('lbl-guide').textContent = t(L, 'btnGuide');
     document.getElementById('btn-lang').textContent = L === 'en' ? '한국어' : 'English';
-    document.getElementById('btn-mute').textContent = this.prefs.soundOn ? '🔊' : '🔇';
+    const icoSoundOn = `<svg class="px-svg" viewBox="0 0 14 14" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="5" width="3" height="4" fill="currentColor"/><rect x="4" y="4" width="1" height="6" fill="currentColor"/><rect x="5" y="3" width="1" height="8" fill="currentColor"/><rect x="6" y="2" width="2" height="10" fill="currentColor"/><rect x="9" y="5" width="1" height="4" fill="currentColor"/><rect x="11" y="3" width="1" height="2" fill="currentColor"/><rect x="12" y="5" width="1" height="4" fill="currentColor"/><rect x="11" y="9" width="1" height="2" fill="currentColor"/></svg>`;
+    const icoSoundOff = `<svg class="px-svg" viewBox="0 0 14 14" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="5" width="3" height="4" fill="currentColor"/><rect x="4" y="4" width="1" height="6" fill="currentColor"/><rect x="5" y="3" width="1" height="8" fill="currentColor"/><rect x="6" y="2" width="2" height="10" fill="currentColor"/><rect x="9" y="5" width="1" height="1" fill="#fe5f55"/><rect x="10" y="6" width="1" height="2" fill="#fe5f55"/><rect x="11" y="5" width="1" height="1" fill="#fe5f55"/><rect x="9" y="8" width="1" height="1" fill="#fe5f55"/><rect x="11" y="8" width="1" height="1" fill="#fe5f55"/></svg>`;
+    document.getElementById('btn-mute').innerHTML = this.prefs.soundOn ? icoSoundOn : icoSoundOff;
 
     // Welcome text
     document.getElementById('w-eyebrow').textContent = t(L, 'welcomeEyebrow');

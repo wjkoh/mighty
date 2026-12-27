@@ -15,7 +15,11 @@
   <!-- Loading Overlay while Go WASM boots -->
   <div id="loading-overlay" class="loading-overlay">
     <div class="loading-card">
-      <div class="loading-emblem">♠</div>
+      <div class="loading-emblem">
+        <svg class="px-svg" viewBox="0 0 11 11" width="44" height="44" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="5" y="0" width="1" height="1" fill="currentColor"/><rect x="4" y="1" width="3" height="1" fill="currentColor"/><rect x="3" y="2" width="5" height="1" fill="currentColor"/><rect x="2" y="3" width="7" height="1" fill="currentColor"/><rect x="1" y="4" width="9" height="1" fill="currentColor"/><rect x="0" y="5" width="11" height="2" fill="currentColor"/><rect x="1" y="7" width="4" height="1" fill="currentColor"/><rect x="6" y="7" width="4" height="1" fill="currentColor"/><rect x="2" y="8" width="2" height="1" fill="currentColor"/><rect x="5" y="8" width="1" height="1" fill="currentColor"/><rect x="7" y="8" width="2" height="1" fill="currentColor"/><rect x="4" y="9" width="3" height="1" fill="currentColor"/><rect x="3" y="10" width="5" height="1" fill="currentColor"/>
+        </svg>
+      </div>
       <h1>MIGHTY <span class="ko-accent">마이티</span></h1>
       <p id="loading-text">Booting Go WebAssembly AI Engine…</p>
       <div class="loading-bar"><span></span></div>
@@ -28,7 +32,11 @@
     <aside class="hud-rail">
       <div class="hud-brand-row">
         <button type="button" id="btn-brand" class="brand-btn" title="Home / Welcome">
-          <span class="brand-mark">♠</span>
+          <span class="brand-mark">
+            <svg class="px-svg" viewBox="0 0 11 11" width="20" height="20" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="5" y="0" width="1" height="1" fill="currentColor"/><rect x="4" y="1" width="3" height="1" fill="currentColor"/><rect x="3" y="2" width="5" height="1" fill="currentColor"/><rect x="2" y="3" width="7" height="1" fill="currentColor"/><rect x="1" y="4" width="9" height="1" fill="currentColor"/><rect x="0" y="5" width="11" height="2" fill="currentColor"/><rect x="1" y="7" width="4" height="1" fill="currentColor"/><rect x="6" y="7" width="4" height="1" fill="currentColor"/><rect x="2" y="8" width="2" height="1" fill="currentColor"/><rect x="5" y="8" width="1" height="1" fill="currentColor"/><rect x="7" y="8" width="2" height="1" fill="currentColor"/><rect x="4" y="9" width="3" height="1" fill="currentColor"/><rect x="3" y="10" width="5" height="1" fill="currentColor"/>
+            </svg>
+          </span>
           <span class="brand-text">
             <strong>MIGHTY</strong>
             <small id="hud-round-meta">Round 1</small>
@@ -80,10 +88,14 @@
             한국어
           </button>
           <button type="button" id="btn-mute" class="hud-btn hud-btn-slate hud-btn-icon" aria-label="Toggle Sound" title="Sound">
-            🔊
+            <svg class="px-svg" viewBox="0 0 14 14" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="1" y="5" width="3" height="4" fill="currentColor"/><rect x="4" y="4" width="1" height="6" fill="currentColor"/><rect x="5" y="3" width="1" height="8" fill="currentColor"/><rect x="6" y="2" width="2" height="10" fill="currentColor"/><rect x="9" y="5" width="1" height="4" fill="currentColor"/><rect x="11" y="3" width="1" height="2" fill="currentColor"/><rect x="12" y="5" width="1" height="4" fill="currentColor"/><rect x="11" y="9" width="1" height="2" fill="currentColor"/>
+            </svg>
           </button>
           <button type="button" id="btn-settings" class="hud-btn hud-btn-slate hud-btn-icon" aria-label="Settings" title="Settings">
-            ⚙
+            <svg class="px-svg" viewBox="0 0 14 14" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="6" y="1" width="2" height="2" fill="currentColor"/><rect x="6" y="11" width="2" height="2" fill="currentColor"/><rect x="1" y="6" width="2" height="2" fill="currentColor"/><rect x="11" y="6" width="2" height="2" fill="currentColor"/><rect x="3" y="3" width="2" height="2" fill="currentColor"/><rect x="9" y="3" width="2" height="2" fill="currentColor"/><rect x="3" y="9" width="2" height="2" fill="currentColor"/><rect x="9" y="9" width="2" height="2" fill="currentColor"/><rect x="4" y="4" width="6" height="6" fill="currentColor"/><rect x="6" y="6" width="2" height="2" fill="#3b4459"/>
+            </svg>
           </button>
         </div>
       </div>
@@ -198,17 +210,29 @@
 
       <div class="welcome-cards">
         <button type="button" id="btn-start-tutorial" class="mode-card mode-featured">
-          <span class="mode-ico">🎓</span>
+          <span class="mode-ico" aria-hidden="true">
+            <svg class="px-svg" viewBox="0 0 16 14" width="26" height="22" shape-rendering="crispEdges">
+              <rect x="7" y="1" width="2" height="1" fill="#ffbe0b"/><rect x="5" y="2" width="6" height="1" fill="#ffbe0b"/><rect x="3" y="3" width="10" height="1" fill="#ffd166"/><rect x="1" y="4" width="14" height="2" fill="#ffbe0b"/><rect x="3" y="6" width="10" height="1" fill="#cc7a00"/><rect x="4" y="7" width="8" height="3" fill="#2c3345"/><rect x="5" y="10" width="6" height="1" fill="#2c3345"/><rect x="13" y="6" width="1" height="5" fill="#ffd166"/><rect x="12" y="11" width="3" height="2" fill="#fe5f55"/>
+            </svg>
+          </span>
           <strong id="w-c1-title">3-Minute Guided Tutorial</strong>
           <span id="w-c1-desc">Play a curated interactive hand step-by-step covering bidding, kitty burial, Friend reveal, Mighty, and Joker Call.</span>
         </button>
         <button type="button" id="btn-start-quick" class="mode-card mode-primary">
-          <span class="mode-ico">♠</span>
+          <span class="mode-ico" aria-hidden="true">
+            <svg class="px-svg" viewBox="0 0 11 11" width="22" height="22" shape-rendering="crispEdges">
+              <rect x="5" y="0" width="1" height="1" fill="#46e5d5"/><rect x="4" y="1" width="3" height="1" fill="#46e5d5"/><rect x="3" y="2" width="5" height="1" fill="#46e5d5"/><rect x="2" y="3" width="7" height="1" fill="#2ec4b6"/><rect x="1" y="4" width="9" height="1" fill="#2ec4b6"/><rect x="0" y="5" width="11" height="2" fill="#2ec4b6"/><rect x="1" y="7" width="4" height="1" fill="#188c82"/><rect x="6" y="7" width="4" height="1" fill="#188c82"/><rect x="2" y="8" width="2" height="1" fill="#188c82"/><rect x="5" y="8" width="1" height="1" fill="#2ec4b6"/><rect x="7" y="8" width="2" height="1" fill="#188c82"/><rect x="4" y="9" width="3" height="1" fill="#46e5d5"/><rect x="3" y="10" width="5" height="1" fill="#46e5d5"/>
+            </svg>
+          </span>
           <strong id="w-c2-title">Jump into a Table</strong>
           <span id="w-c2-desc">Play immediately against Mina, Junho, Sora, and Taehyun with live legality hints and an on-demand AI Coach.</span>
         </button>
         <button type="button" id="btn-start-guide" class="mode-card mode-guide">
-          <span class="mode-ico">📖</span>
+          <span class="mode-ico" aria-hidden="true">
+            <svg class="px-svg" viewBox="0 0 16 14" width="26" height="22" shape-rendering="crispEdges">
+              <rect x="1" y="2" width="6" height="10" fill="#f7f3e8"/><rect x="9" y="2" width="6" height="10" fill="#f7f3e8"/><rect x="7" y="3" width="2" height="10" fill="#a8b5d0"/><rect x="0" y="3" width="1" height="10" fill="#7c73ff"/><rect x="15" y="3" width="1" height="10" fill="#7c73ff"/><rect x="1" y="12" width="14" height="1" fill="#7c73ff"/><rect x="2" y="4" width="4" height="1" fill="#5b6680"/><rect x="2" y="6" width="4" height="1" fill="#5b6680"/><rect x="2" y="8" width="3" height="1" fill="#5b6680"/><rect x="10" y="4" width="4" height="1" fill="#5b6680"/><rect x="10" y="6" width="4" height="1" fill="#5b6680"/><rect x="10" y="8" width="3" height="1" fill="#fe5f55"/>
+            </svg>
+          </span>
           <strong id="w-c3-title">Visual Rulebook</strong>
           <span id="w-c3-desc">Explore the interactive Giruda card-power simulator, scoring rules, tactics, and English–Korean glossary.</span>
         </button>
