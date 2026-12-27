@@ -13,8 +13,8 @@ import {
   getJokerCallCard,
   isPointCard,
   createCardElement,
-} from './cards-svg.js?v=20261227o';
-import { SUIT_NAMES, t } from '../i18n.js?v=20261227o';
+} from './cards-svg.js?v=20261227p';
+import { SUIT_NAMES, t } from '../i18n.js?v=20261227p';
 
 const GUIDE_TABS = {
   en: [
@@ -376,7 +376,7 @@ export class GuideController {
         <div class="tactics-list">
           <div class="tactic-card">
             <h4>1. 바닥패에 약한 10, J, Q를 묻고 무늬를 비우세요</h4>
-            <p>바닥에 버린 점수 카드도 주공 점수로 들어갑니다. 보조 무늬의 10, J, Q를 버리면 점수를 안전하게 확보하면서 그 무늬를 비워 기루다로 커트할 수 있습니다.</p>
+            <p>바닥에 버린 점수 카드도 주공 점수로 들어갑니다. 보조 무늬의 10, J, Q를 버리면 점수를 안전하게 확보하면서 그 무늬를 비워 기루다로 제압할 수 있습니다.</p>
           </div>
           <div class="tactic-card">
             <h4>2. 주공은 2트릭부터 기루다를 뽑으세요</h4>
@@ -437,7 +437,7 @@ export class GuideController {
       ['Mighty', '마이티', isKo ? '절대 최강 카드 (기본 ♠A, ♠ 기루다 시 ♦A)' : 'Supreme card (♠A normally, ♦A when ♠ is Giruda)'],
       ['Joker Call', '조커콜', isKo ? '2~9트릭 선공 시 조커 강제 소환·무력화 (♣3 / ♠3)' : 'Forces out Joker with 0 power when led Tricks 2–9 (♣3 / ♠3)'],
       ['First Trick', '초구', isKo ? '1트릭. 주공 기루다 선공 불가, 조커 힘 없음' : 'Trick 1: no Giruda lead for Declarer; Joker has 0 power'],
-      ['Ruff', '커트 (간)', isKo ? '선공 무늬가 없을 때 기루다로 트릭을 따는 수' : 'Playing Giruda when void in the led suit'],
+      ['Ruff', '러프 / 간 (기루다 제압)', isKo ? '선공 무늬가 없을 때 기루다로 트릭을 따는 수' : 'Playing Giruda when void in the led suit'],
       ['Run / Back-Run', '런 / 백런', isKo ? '여당 20점 완승(×2) / 여당 9점 이하 패배(×2)' : '20-pt sweep by Ruling (×2) / ≤9 pts held by Opp (×2)'],
       ['Deal Miss', '딜 미스', isKo ? '조커 없고 ♠A 제외 점수패 1장 이하일 때 재분배' : 'Redeal when holding no Joker and ≤1 non-♠A point card'],
     ];

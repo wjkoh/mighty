@@ -1,5 +1,5 @@
 // Mighty — English (default) & Korean (한국어) Localization Dictionary
-import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261227o';
+import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261227p';
 
 export const SUIT_NAMES = {
   en: ['Spades', 'Diamonds', 'Hearts', 'Clubs', 'No-Giruda'],
@@ -403,9 +403,9 @@ export const STRINGS = {
     hintYourLeadPlain: '내 선공 · 원하는 카드 내기',
     hintFollowSuit: '{suit} 선공 · 같은 무늬, 마이티, 조커',
     hintFollowJokerCall: '조커콜 · 조커 또는 마이티 내기',
-    hintFollowVoid: '{suit} 없음 · {giruda} 커트 또는 버리기',
+    hintFollowVoid: '{suit} 없음 · {giruda} 제압 또는 버리기',
     hintFollowVoidNT: '{suit} 없음 · 마이티·조커 또는 버리기',
-    hintFollowVoidDiscard: '{suit} 없음 · 물주기 또는 낮은 카드 버리기',
+    hintFollowVoidDiscard: '{suit} 없음 · 점수 몰아주기 또는 낮은 카드 버리기',
     hintTrick10: '마지막 10트릭(막구) · 조커 힘 0',
     hintBotThinking: '{name} 생각 중…',
 
@@ -476,7 +476,7 @@ export const STRINGS = {
     coach_bid_deal_miss: '딜 미스 선언 추천: 카드를 다시 받으세요.',
     coach_kitty_bank_one: '3장 버리기: +1점을 확보하고 약한 무늬를 정리합니다.',
     coach_kitty_bank: '3장 버리기: +{banked}점을 확보하고 약한 무늬를 정리합니다.',
-    coach_kitty_void: '3장 버리기: 한 무늬를 비워 기루다 커트 기회를 만듭니다.',
+    coach_kitty_void: '3장 버리기: 한 무늬를 비워 기루다 제압 기회를 만듭니다.',
     coach_kitty_switch: '{giruda} 변경({contract}): 새 기루다가 훨씬 강합니다.',
     coach_friend_mighty: '마이티({card}) 지목: 내게 없는 최강 카드를 아군으로 확보합니다.',
     coach_friend_joker: '조커 지목: 마이티와 조커로 주도권을 잡습니다.',
@@ -495,9 +495,9 @@ export const STRINGS = {
     coach_play_draw_trump: '{card} 선공: 상대 기루다를 먼저 뺍니다.',
     coach_play_cash_ace: '{card} 선공: 남은 최고 카드로 확실히 땁니다.',
     coach_play_probe_lead: '{card} 선공: 점수 위험 없이 안전하게 선공합니다.',
-    coach_play_ruff: '{card} 커트: 선공 무늬가 없어 기루다로 땁니다.',
+    coach_play_ruff: '{card} 기루다 제압: 선공 무늬가 없어 기루다로 땁니다.',
     coach_play_win_cheap: '{card} 내기: 가장 작은 카드로 땁니다.',
-    coach_play_feed_partner: '{card} 물주기: 아군이 이기는 중이라 점수를 보탭니다.',
+    coach_play_feed_partner: '{card} 점수 지원: 아군이 이기는 중이라 점수를 보탭니다.',
     coach_play_dump_trash: '{card} 버리기: 점수 카드와 기루다를 아낍니다.',
     coach_play_general: '{card} 추천: 기대 점수가 가장 높습니다.',
 
