@@ -2,6 +2,7 @@
 
 import { TableGL } from './webgl/table-gl.js';
 import { sound } from './audio/sound.js';
+import { bgm } from './audio/bgm.js';
 import {
   SUIT_SPADES,
   SUIT_DIAMONDS,
@@ -22,6 +23,7 @@ import { GuideController, renderCardTracker } from './ui/guide.js';
 import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js';
 
 const STORAGE_KEY = 'mighty_prefs_v1';
+const SESSION_KEY = 'mighty_session_v1';
 const SEAT_AVATARS = [
   null,
   './assets/avatar-mina-px.png',
@@ -108,6 +110,8 @@ class MightyApp {
     this.botBusy = false;
     this.redealPending = false;
     this.trickFreeze = null; // Frozen completed trick snapshot while animating sweep
+    this.freezeDisplayState = null;
+    this.freezeDisplayProgress = null;
     this.runToken = 0; // Incremented on reset/new-hand to cancel stale async bot sleeps
 
     // Transient interactive UI state
@@ -157,6 +161,7 @@ class MightyApp {
       showBadges: true,
       showHints: true,
       crtOn: false,
+      bgmOn: true,
       soundOn: true,
       speed: 'normal',
       hasVisited: false,
@@ -180,6 +185,50 @@ class MightyApp {
     }
   }
 
+  saveSession() {
+    if (!this.state) return;
+    try {
+      localStorage.setItem(
+        SESSION_KEY,
+        JSON.stringify({
+          v: 1,
+          state: this.state,
+          tutorialMode: !!this.tutorialMode,
+          lastAiAdaptation: this.lastAiAdaptation,
+          savedAt: Date.now(),
+        })
+      );
+    } catch {}
+  }
+
+  loadSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed?.v !== 1 || !parsed.state || !Array.isArray(parsed.state.hands) || parsed.state.hands.length !== 5) {
+        return null;
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  clearSession() {
+    try {
+      localStorage.removeItem(SESSION_KEY);
+    } catch {}
+  }
+
+  getDisplayState() {
+    return this.freezeDisplayState || this.state;
+  }
+
+  getDisplayProgress() {
+    return this.freezeDisplayProgress || this.progress;
+  }
+
   async boot() {
     try {
       await this.engine.waitReady();
@@ -187,13 +236,40 @@ class MightyApp {
 
       if (!this.prefs.hasVisited) {
         this.openModal('welcome-modal');
+        await this.startNewRound({ silent: true, pauseBots: true });
+        return;
       }
-      // Start an initial background table hand so the felt looks alive even behind the Welcome modal
-      await this.startNewRound({ silent: true, pauseBots: !this.prefs.hasVisited });
 
-      if (this.prefs.hasVisited) {
-        this.advanceBotsIfNeeded();
+      // Restore exact in-progress hand (or round-end summary) after reload / close & reopen
+      const saved = this.loadSession();
+      if (saved) {
+        try {
+          const resp = await this.engine.call({ op: 'analyzeHuman', state: saved.state });
+          this.tutorialMode = !!saved.tutorialMode;
+          this.lastAiAdaptation = saved.lastAiAdaptation || null;
+          this.ingestResponse({ ...resp, state: saved.state });
+          this.initBidDefaults();
+          this.kittyGiruda = this.state.giruda >= 0 ? this.state.giruda : SUIT_SPADES;
+          this.render();
+          if (this.state.phase === 'round_end') {
+            this.renderResultModal();
+            this.openModal('result-modal');
+          } else {
+            this.showBanner(
+              t(this.prefs.lang, 'bannerResumed', { round: this.state.roundNumber }),
+              'jade',
+              2200
+            );
+            this.advanceBotsIfNeeded();
+            this.maybeAutoCoach();
+          }
+          return;
+        } catch {
+          this.clearSession();
+        }
       }
+
+      await this.startNewRound({ silent: true, pauseBots: false });
     } catch (err) {
       document.getElementById('loading-text').textContent = `Engine error: ${err.message}`;
     }
@@ -204,6 +280,13 @@ class MightyApp {
     window.addEventListener('pointermove', (e) => {
       this.tableGL.setPointer(e.clientX / Math.max(window.innerWidth, 1), e.clientY / Math.max(window.innerHeight, 1));
     });
+
+    // Unlock Web Audio Public Domain BGM smoothly on first user interaction
+    const unlockAudio = () => {
+      if (this.prefs.bgmOn) bgm.unlock();
+    };
+    window.addEventListener('pointerdown', unlockAudio, { passive: true });
+    window.addEventListener('keydown', unlockAudio, { passive: true });
 
     // Top HUD controls
     document.getElementById('btn-brand').addEventListener('click', () => this.openModal('welcome-modal'));
@@ -218,6 +301,13 @@ class MightyApp {
     });
     document.getElementById('btn-lang').addEventListener('click', () => {
       this.setLanguage(this.prefs.lang === 'en' ? 'ko' : 'en');
+    });
+    document.getElementById('btn-bgm').addEventListener('click', () => {
+      this.prefs.bgmOn = !this.prefs.bgmOn;
+      bgm.setEnabled(this.prefs.bgmOn);
+      if (this.prefs.bgmOn) bgm.unlock();
+      this.savePrefs();
+      this.applyPrefsToUI();
     });
     document.getElementById('btn-mute').addEventListener('click', () => {
       this.prefs.soundOn = !this.prefs.soundOn;
@@ -303,6 +393,13 @@ class MightyApp {
       this.tableGL.setCrt(this.prefs.crtOn);
       this.savePrefs();
     });
+    document.getElementById('chk-bgm').addEventListener('change', (e) => {
+      this.prefs.bgmOn = e.target.checked;
+      bgm.setEnabled(this.prefs.bgmOn);
+      if (this.prefs.bgmOn) bgm.unlock();
+      this.savePrefs();
+      this.applyPrefsToUI();
+    });
     document.getElementById('chk-sound').addEventListener('change', (e) => {
       this.prefs.soundOn = e.target.checked;
       sound.setMuted(!this.prefs.soundOn);
@@ -324,6 +421,7 @@ class MightyApp {
       this.prefs.dealer = 0;
       this.prefs.aiLevel = 50;
       this.lastAiAdaptation = null;
+      this.clearSession();
       this.savePrefs();
       this.closeModal('settings-modal');
       this.tutorialMode = false;
@@ -371,6 +469,7 @@ class MightyApp {
   applyPrefsToUI() {
     const L = this.prefs.lang;
     sound.setMuted(!this.prefs.soundOn);
+    bgm.setEnabled(!!this.prefs.bgmOn);
     this.tableGL.setCrt(!!this.prefs.crtOn);
 
     // Loading & HUD labels
@@ -384,8 +483,17 @@ class MightyApp {
     langBtn.title = t(L, 'titleLang');
     const icoSoundOn = `<svg class="px-svg" viewBox="0 0 14 14" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="5" width="3" height="4" fill="currentColor"/><rect x="4" y="4" width="1" height="6" fill="currentColor"/><rect x="5" y="3" width="1" height="8" fill="currentColor"/><rect x="6" y="2" width="2" height="10" fill="currentColor"/><rect x="9" y="5" width="1" height="4" fill="currentColor"/><rect x="11" y="3" width="1" height="2" fill="currentColor"/><rect x="12" y="5" width="1" height="4" fill="currentColor"/><rect x="11" y="9" width="1" height="2" fill="currentColor"/></svg>`;
     const icoSoundOff = `<svg class="px-svg" viewBox="0 0 14 14" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="5" width="3" height="4" fill="currentColor"/><rect x="4" y="4" width="1" height="6" fill="currentColor"/><rect x="5" y="3" width="1" height="8" fill="currentColor"/><rect x="6" y="2" width="2" height="10" fill="currentColor"/><rect x="9" y="5" width="1" height="1" fill="#fe5f55"/><rect x="10" y="6" width="1" height="2" fill="#fe5f55"/><rect x="11" y="5" width="1" height="1" fill="#fe5f55"/><rect x="9" y="8" width="1" height="1" fill="#fe5f55"/><rect x="11" y="8" width="1" height="1" fill="#fe5f55"/></svg>`;
+    const icoBgmOn = `<svg class="px-svg" viewBox="0 0 14 14" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true"><rect x="5" y="2" width="7" height="2" fill="currentColor"/><rect x="5" y="4" width="2" height="7" fill="currentColor"/><rect x="10" y="4" width="2" height="6" fill="currentColor"/><rect x="2" y="9" width="4" height="3" fill="currentColor"/><rect x="8" y="8" width="4" height="3" fill="currentColor"/></svg>`;
+    const icoBgmOff = `<svg class="px-svg" viewBox="0 0 14 14" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true"><rect x="5" y="2" width="7" height="2" fill="currentColor"/><rect x="5" y="4" width="2" height="7" fill="currentColor"/><rect x="10" y="4" width="2" height="6" fill="currentColor"/><rect x="2" y="9" width="4" height="3" fill="currentColor"/><rect x="8" y="8" width="4" height="3" fill="currentColor"/><rect x="2" y="2" width="2" height="2" fill="#fe5f55"/><rect x="4" y="4" width="2" height="2" fill="#fe5f55"/><rect x="6" y="6" width="2" height="2" fill="#fe5f55"/><rect x="8" y="8" width="2" height="2" fill="#fe5f55"/><rect x="10" y="10" width="2" height="2" fill="#fe5f55"/></svg>`;
+    const bgmBtn = document.getElementById('btn-bgm');
+    bgmBtn.innerHTML = this.prefs.bgmOn ? icoBgmOn : icoBgmOff;
+    bgmBtn.classList.toggle('is-muted', !this.prefs.bgmOn);
+    bgmBtn.title = t(L, 'titleBgm');
+    bgmBtn.setAttribute('aria-label', t(L, 'titleBgm'));
+
     const muteBtn = document.getElementById('btn-mute');
     muteBtn.innerHTML = this.prefs.soundOn ? icoSoundOn : icoSoundOff;
+    muteBtn.classList.toggle('is-muted', !this.prefs.soundOn);
     muteBtn.title = t(L, 'titleSound');
     muteBtn.setAttribute('aria-label', t(L, 'titleSound'));
     const settingsBtn = document.getElementById('btn-settings');
@@ -430,7 +538,9 @@ class MightyApp {
     document.getElementById('s-coach-lbl').textContent = t(L, 'settingCoach');
     document.getElementById('s-hints-lbl').textContent = t(L, 'settingHintStrip');
     document.getElementById('s-crt-lbl').textContent = t(L, 'settingCrt');
+    document.getElementById('s-bgm-lbl').textContent = t(L, 'settingBgm');
     document.getElementById('s-sound-lbl').textContent = t(L, 'settingSound');
+    document.getElementById('s-music-credit').textContent = t(L, 'musicCredit');
     document.getElementById('btn-settings-tutorial').textContent = t(L, 'btnReplayTutorial');
     document.getElementById('btn-settings-new-hand').textContent = t(L, 'btnNewHand');
     document.getElementById('btn-settings-reset').textContent = t(L, 'btnResetScores');
@@ -459,6 +569,7 @@ class MightyApp {
     coachBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     if (coachPill) coachPill.textContent = on ? t(L, 'coachOn') : t(L, 'coachOff');
     document.getElementById('chk-crt').checked = !!this.prefs.crtOn;
+    document.getElementById('chk-bgm').checked = !!this.prefs.bgmOn;
     document.getElementById('chk-sound').checked = this.prefs.soundOn;
     document.getElementById('guide-modal-title').textContent = t(L, 'guideModalTitle');
     document.getElementById('tut-pill').textContent = t(L, 'tutBadge');
@@ -580,7 +691,11 @@ class MightyApp {
     this.botBusy = false;
     this.redealPending = false;
     this.trickFreeze = null;
+    this.freezeDisplayState = null;
+    this.freezeDisplayProgress = null;
     this.seatBubbles = ['', '', '', '', ''];
+    const slots = document.getElementById('trick-slots');
+    if (slots) slots.className = 'trick-slots';
     this.kittySelected.clear();
     this.kittyNewCards.clear();
     this.friendSelection = null;
@@ -611,7 +726,11 @@ class MightyApp {
     this.botBusy = false;
     this.redealPending = false;
     this.trickFreeze = null;
+    this.freezeDisplayState = null;
+    this.freezeDisplayProgress = null;
     this.seatBubbles = ['', '', '', '', ''];
+    const slots = document.getElementById('trick-slots');
+    if (slots) slots.className = 'trick-slots';
     this.kittySelected.clear();
     this.kittyNewCards.clear();
     this.friendSelection = null;
@@ -634,6 +753,7 @@ class MightyApp {
     this.legal = resp.legal || { legalCards: [], reasons: {} };
     this.progress = resp.progress || { rulingPublic: 0, oppositionPublic: 0, kittyPoints: 0, capturedByPlayer: [0, 0, 0, 0, 0] };
     this.dealMissEligible = !!resp.dealMissEligible;
+    this.saveSession();
   }
 
   initBidDefaults() {
@@ -906,9 +1026,16 @@ class MightyApp {
       this.showBanner(t(L, 'bannerFriendReveal', { name: fName }), 'jade', 2600);
     }
 
-    // If this play completed a trick, freeze the 5 cards briefly so the player can clearly see who won!
+    // If this play completed a trick, freeze the 5 cards & pre-trick counters until winner highlight & sweep finish!
     if (ev?.trickCompleted) {
       const completed = nextState.completedTricks[nextState.completedTricks.length - 1];
+      this.freezeDisplayState = {
+        ...this.state,
+        hands: nextState.hands,
+        friendRevealed: nextState.friendRevealed,
+        friendPlayer: nextState.friendPlayer,
+      };
+      this.freezeDisplayProgress = this.progress;
       this.trickFreeze = completed;
       this.ingestResponse(resp);
       this.render();
@@ -916,6 +1043,17 @@ class MightyApp {
       const pace = PACE_MS[this.prefs.speed] || PACE_MS.normal;
       await this.sleep(pace.trickPause);
       if (tok !== this.runToken) return;
+
+      // Sweep cards smoothly toward the winning seat before awarding points & incrementing trick books
+      const slotsEl = document.getElementById('trick-slots');
+      if (slotsEl) slotsEl.className = `trick-slots is-sweeping sweep-to-${completed.winner}`;
+      await this.sleep(240);
+      if (tok !== this.runToken) return;
+
+      this.trickFreeze = null;
+      this.freezeDisplayState = null;
+      this.freezeDisplayProgress = null;
+      if (slotsEl) slotsEl.className = 'trick-slots';
 
       sound.scoreCombo(completed.points);
       const [wx, wy] = SEAT_GL_COORDS[completed.winner] || [0.5, 0.5];
@@ -942,7 +1080,6 @@ class MightyApp {
         }, 1200);
       }
 
-      this.trickFreeze = null;
       this.render();
 
       if (this.state.phase === 'round_end') {
@@ -1190,6 +1327,7 @@ class MightyApp {
       }
       this.savePrefs();
     }
+    this.saveSession();
 
     if (humanDelta > 0) {
       sound.roundWin();
@@ -1383,7 +1521,8 @@ class MightyApp {
   }
 
   renderHud() {
-    const s = this.state;
+    const s = this.getDisplayState();
+    const prog = this.getDisplayProgress();
     const L = this.prefs.lang;
 
     // Round & Trick counter
@@ -1422,9 +1561,9 @@ class MightyApp {
       gauge.classList.remove('hidden');
       const rulingDisplay =
         s.declarer === 0 || s.phase === 'round_end'
-          ? this.progress.rulingPublic + this.progress.kittyPoints
-          : this.progress.rulingPublic;
-      const oppDisplay = this.progress.oppositionPublic;
+          ? prog.rulingPublic + prog.kittyPoints
+          : prog.rulingPublic;
+      const oppDisplay = prog.oppositionPublic;
 
       document.getElementById('gauge-ruling-label').textContent = t(L, 'rulingTeam');
       document.getElementById('gauge-opp-label').textContent = t(L, 'oppTeam');
@@ -1498,7 +1637,8 @@ class MightyApp {
   }
 
   renderSeats() {
-    const s = this.state;
+    const s = this.getDisplayState();
+    const prog = this.getDisplayProgress();
     const L = this.prefs.lang;
 
     for (let p = 1; p < 5; p++) {
@@ -1546,7 +1686,7 @@ class MightyApp {
             <div class="seat-stats">
               <span>${t(L, 'tricksCount', { n: won })}</span>
               <span>·</span>
-              <span>${t(L, 'ptsCount', { n: this.progress.capturedByPlayer[p] })}</span>
+              <span>${t(L, 'ptsCount', { n: prog.capturedByPlayer[p] })}</span>
               <span class="score-chip ${totCls}">${tot > 0 ? `+${tot}` : tot}</span>
             </div>
           </div>
@@ -1563,7 +1703,7 @@ class MightyApp {
     document.getElementById('seat-0-name').textContent = BOT_NAMES[L][0];
     const won0 = s.tricksWonCount[0];
     document.getElementById('seat-0-tricks').textContent = t(L, 'tricksCount', { n: won0 });
-    document.getElementById('seat-0-pts').textContent = t(L, 'ptsCount', { n: this.progress.capturedByPlayer[0] });
+    document.getElementById('seat-0-pts').textContent = t(L, 'ptsCount', { n: prog.capturedByPlayer[0] });
     const books0El = document.getElementById('seat-0-books');
     if (won0 > 0) {
       books0El.innerHTML = this.buildZigZagBooksHtml(won0);
