@@ -625,10 +625,10 @@ async function runSuite() {
     await cdp.click('#btn-lang');
     await sleep(150);
     const koTitle = await cdp.eval(`document.getElementById('lbl-guide').textContent`);
-    assert(koTitle === '규칙 가이드', `Expected Korean guide label, got ${koTitle}`);
+    assert(koTitle === '가이드', `Expected Korean guide label, got ${koTitle}`);
     await cdp.click('#btn-tracker');
     const trackerText = await cdp.eval(`document.getElementById('tracker-drawer').innerText`);
-    assert(trackerText.includes('카드 카운팅') && !trackerText.includes('{'), `Bad Korean tracker text: ${trackerText}`);
+    assert(trackerText.includes('카드 기록') && !trackerText.includes('{'), `Bad Korean tracker text: ${trackerText}`);
     await cdp.shot('e2e-03-korean-4color-tracker');
     await cdp.click('#btn-tracker');
     await cdp.click('#btn-lang'); // back to English
