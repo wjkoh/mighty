@@ -182,17 +182,21 @@ func EvaluateBiddingHand(hand []Card, suit Suit) HandEval {
 		}
 	} else {
 		// No-Giruda demands high-card stoppers, Aces, and running suits.
+		// Include A♠ (Mighty) in suitRanks[SuitSpades] for NT sequence/length evaluation
+		// without double-counting its base Mighty value.
 		aceCount := 0
-		if hasMighty {
-			aceCount++
-		}
 		kingProtected := 0
 		for s := 0; s < 4; s++ {
 			rs := suitRanks[s]
+			if hasMighty && Suit(s) == mighty.Suit() {
+				rs = append([]Rank{RankA}, rs...)
+			}
 			l := len(rs)
 			if hasRank(rs, RankA) {
 				aceCount++
-				strength += 1.35
+				if !(hasMighty && Suit(s) == mighty.Suit()) {
+					strength += 1.35
+				}
 				if hasRank(rs, RankK) {
 					strength += 1.1
 					if hasRank(rs, RankQ) {
@@ -461,8 +465,12 @@ func scorePostKittyHand(keep10 []Card, discards3 [3]Card, suit Suit) float64 {
 // ChooseKittyAction exhaustively evaluates all C(13,3)=286 discard triples across all legal Giruda choices.
 func ChooseKittyAction(state *State) KittyDecision {
 	hand13 := state.Hands[state.Declarer]
-	origSuit := state.OriginalBid.Suit
-	origAmt := state.OriginalBid.Amount
+	origSuit := state.Giruda
+	origAmt := state.Contract
+	if state.OriginalBid != nil {
+		origSuit = state.OriginalBid.Suit
+		origAmt = state.OriginalBid.Amount
+	}
 
 	bestNet := -1e9
 	var best KittyDecision
@@ -1502,9 +1510,16 @@ func annotatePlayDecision(state *State, player int, mv PlayMove, belief *BeliefS
 		}
 	case c.IsJoker():
 		jokerHasPower := state.TrickNumber >= 2 && state.TrickNumber <= TotalTricks-1 && !state.TrickJokerCallActive
+		mightyOnTable := false
+		for _, pl := range state.CurrentTrick {
+			if pl.Card == mighty {
+				mightyOnTable = true
+				break
+			}
+		}
 		if state.TrickJokerCallActive {
 			key = "coach_play_joker_forced_call"
-		} else if !jokerHasPower {
+		} else if !jokerHasPower || mightyOnTable {
 			key = "coach_play_dump_trash"
 		} else if isLeader {
 			key = "coach_play_joker_lead"
@@ -1513,9 +1528,23 @@ func annotatePlayDecision(state *State, player int, mv PlayMove, belief *BeliefS
 		}
 	case isLeader:
 		if giruda != SuitNoTrump && c.Suit() == giruda {
-			key = "coach_play_draw_trump"
+			unseenTrumps := 0
+			for _, uc := range belief.UnseenCards {
+				if !uc.IsJoker() && uc != mighty && uc.Suit() == giruda {
+					unseenTrumps++
+				}
+			}
+			if unseenTrumps > 0 && belief.ViewerIsRuling {
+				key = "coach_play_draw_trump"
+			} else if c.IsPointCard() {
+				key = "coach_play_lead_point"
+			} else {
+				key = "coach_play_probe_lead"
+			}
 		} else if c.Rank() == RankA {
 			key = "coach_play_cash_ace"
+		} else if c.IsPointCard() {
+			key = "coach_play_lead_point"
 		} else {
 			key = "coach_play_probe_lead"
 		}

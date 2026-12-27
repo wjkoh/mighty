@@ -159,6 +159,7 @@ export function createCardElement(card, opts = {}) {
   const {
     giruda = SUIT_NO_TRUMP,
     trickNumber = 0,
+    jokerCallActive = false,
     showBadges = true,
     fourColor = false,
     lang = 'en',
@@ -208,7 +209,7 @@ export function createCardElement(card, opts = {}) {
     if (isMighty) {
       badgeHtml = `<span class="card-badge badge-mighty">${lang === 'ko' ? '마이티' : 'MIGHTY'}</span>`;
     } else if (isJoker) {
-      const powerless = trickNumber === 1 || trickNumber === 10;
+      const powerless = trickNumber === 1 || trickNumber === 10 || jokerCallActive;
       badgeHtml = powerless
         ? `<span class="card-badge badge-muted">${lang === 'ko' ? '힘 0' : '0 PWR'}</span>`
         : `<span class="card-badge badge-joker">${lang === 'ko' ? '조커' : 'JOKER'}</span>`;

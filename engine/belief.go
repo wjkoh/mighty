@@ -109,7 +109,10 @@ func BuildBelief(state *State, viewer int) BeliefState {
 		}
 	} else if state.FriendSpec != nil && state.FriendSpec.Type == FriendTypeCard {
 		fc := state.FriendSpec.Card
-		if viewer != declarer && ContainsCard(state.Hands[viewer], fc) {
+		if b.Played[fc] {
+			b.ViewerKnowsTeam = true
+			b.KnownFriend = -1
+		} else if viewer != declarer && ContainsCard(state.Hands[viewer], fc) {
 			b.ViewerKnowsTeam = true
 			b.ViewerIsFriend = true
 			b.KnownFriend = viewer
@@ -154,8 +157,10 @@ func BuildBelief(state *State, viewer int) BeliefState {
 	}
 
 	b.ViewerIsRuling = viewer == declarer || b.ViewerIsFriend
-	b.JokerUnseen = !b.Played[JokerCard]
-	b.MightyUnseen = !b.Played[mighty]
+	declarerBuriedJoker := viewer == declarer && ContainsCard(state.DiscardedKitty, JokerCard)
+	declarerBuriedMighty := viewer == declarer && ContainsCard(state.DiscardedKitty, mighty)
+	b.JokerUnseen = !b.Played[JokerCard] && !declarerBuriedJoker
+	b.MightyUnseen = !b.Played[mighty] && !declarerBuriedMighty
 	return b
 }
 

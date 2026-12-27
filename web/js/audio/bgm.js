@@ -7,7 +7,7 @@
 //   5. Claude Debussy — Arabesque No. 1 (1888)
 //   6. Erik Satie — Je te veux (1902)
 
-import { sound } from './sound.js?v=20261227t';
+import { sound } from './sound.js?v=20261227u';
 
 const NOTE_FREQ = {};
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -147,7 +147,7 @@ const DEBUSSY_ARABESQUE_1 = {
   titleEn: 'Arabesque No. 1',
   titleKo: '아라베스크 1번',
   composerEn: 'Claude Debussy',
-  composerKo: '드뷔시',
+  composerKo: '클로드 드뷔시',
   bpm: 82,
   beatsPerBar: 4,
   style: 'arpeggio',
@@ -226,6 +226,7 @@ class LoungeBgm {
   constructor() {
     this.ctx = null;
     this.master = null;
+    this.trackBus = null;
     this.filter = null;
     this.delayNode = null;
     this.enabled = true;
@@ -283,9 +284,29 @@ class LoungeBgm {
     this.notifyTrackChange();
   }
 
+  resetTrackBus() {
+    if (!this.ctx || !this.filter) return;
+    const now = this.ctx.currentTime;
+    if (this.trackBus) {
+      const oldBus = this.trackBus;
+      try {
+        oldBus.gain.cancelScheduledValues(now);
+        oldBus.gain.setValueAtTime(oldBus.gain.value, now);
+        oldBus.gain.linearRampToValueAtTime(0.0001, now + 0.06);
+        window.setTimeout(() => {
+          try { oldBus.disconnect(); } catch {}
+        }, 120);
+      } catch {}
+    }
+    this.trackBus = this.ctx.createGain();
+    this.trackBus.gain.value = 1.0;
+    this.trackBus.connect(this.filter);
+  }
+
   nextTrack() {
     this.advanceTrackIndex();
     if (this.ctx && this.enabled && !document.hidden) {
+      this.resetTrackBus();
       this.nextBarTime = this.ctx.currentTime + 0.12;
       if (!this.started) this.startScheduler();
       else this.tick();
@@ -321,6 +342,7 @@ class LoungeBgm {
     this.delayNode.connect(wet);
     wet.connect(this.master);
     this.master.connect(this.ctx.destination);
+    this.resetTrackBus();
     return this.ctx;
   }
 
@@ -409,7 +431,7 @@ class LoungeBgm {
     osc1.connect(g);
     osc2.connect(g2);
     g2.connect(g);
-    g.connect(this.filter);
+    g.connect(this.trackBus || this.filter);
 
     osc1.start(t0);
     osc2.start(t0);

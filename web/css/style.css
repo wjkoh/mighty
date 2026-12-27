@@ -343,9 +343,9 @@ button,
   color: var(--ink);
 }
 
-/* Balatro Color-Coded Pixel Score Engine + 20 Discrete Pixel LED Pips */
-.score-gauge {
-  padding: 10px;
+/* Unified Scoreboard Panel (This Round + Cumulative Total Score) */
+.scoreboard-panel {
+  padding: 9px 10px;
   background: var(--well);
   border: 3px solid var(--ink-outline);
   box-shadow:
@@ -354,7 +354,35 @@ button,
     0 4px 0 var(--ink-outline);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+}
+
+.sb-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+.sb-sec-sub {
+  color: var(--amber-bright);
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+/* Balatro Color-Coded Pixel Score Engine + 20 Discrete Pixel LED Pips */
+.score-gauge {
+  padding-bottom: 8px;
+  border-bottom: 2px solid #263044;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
 }
 
 .score-split-head {
@@ -440,10 +468,9 @@ button,
 
 /* Visual Overall Cumulative Score Bars (Desktop left rail) */
 .match-standings {
-  padding: 7px 8px;
-  background: var(--well);
-  border: 3px solid var(--ink-outline);
-  box-shadow: inset 2px 2px 0 #0d1017, 0 4px 0 var(--ink-outline);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 .ms-list {
   display: grid;
@@ -2270,6 +2297,25 @@ button,
 
 .welcome-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 
+.welcome-colophon {
+  margin-top: 12px;
+  padding-top: 9px;
+  border-top: 2px solid #232a38;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+.welcome-colophon a {
+  color: #a9b8d4;
+  text-decoration: none;
+  font-weight: 600;
+}
+.welcome-colophon a:hover { color: var(--amber-bright); text-decoration: underline; }
+
 .mode-card {
   display: flex;
   flex-direction: column;
@@ -2613,9 +2659,11 @@ button,
   .player-meta { min-width: 202px; padding: 13px 18px; }
   .player-name { font-size: 19px; }
   .player-stats-row { font-size: 15px; }
-  .player-hand { min-height: 224px; max-width: 1200px; }
-  .card-size-hand { width: 134px; height: 188px; margin-left: -26px; }
-  .player-hand:has(.playing-card:nth-child(11)) .card-size-hand { margin-left: -46px; }
+  .player-hand { min-height: 224px; max-width: 1120px; gap: 16px; }
+  .player-hand[data-dense="1"] { gap: 12px; }
+  .card-size-hand { width: 134px; height: 188px; }
+  .suit-cluster .card-size-hand:not(:first-child) { margin-left: -58px; }
+  .player-hand[data-dense="1"] .suit-cluster .card-size-hand:not(:first-child) { margin-left: -74px; }
   .card-size-hand .card-corner .rank { font-size: 24px; }
   .card-size-hand .card-corner .suit svg { width: 20px; height: 20px; }
   .card-size-hand .card-pt-dot { top: 58px; font-size: 14px; }
@@ -2644,7 +2692,6 @@ button,
   .hud-rail { width: 256px; padding: 12px; gap: 11px; }
   .brand-mark { width: 38px; height: 38px; }
   .brand-text strong { font-size: 19px; }
-  .tile-num { font-size: 26px; }
   .hud-btn { height: 40px; font-size: 13.5px; }
   .hud-btn-slate { height: 38px; font-size: 12.5px; }
 
@@ -2660,9 +2707,11 @@ button,
   .phase-panel h3 { font-size: 20px; }
   .amt-btn { min-width: 45px; height: 37px; font-size: 14px; }
 
-  .player-hand { min-height: 164px; padding: 22px 12px 10px; }
-  .card-size-hand { width: 96px; height: 136px; margin-left: -24px; }
-  .player-hand:has(.playing-card:nth-child(11)) .card-size-hand { margin-left: -38px; }
+  .player-hand { min-height: 164px; padding: 22px 12px 10px; gap: 12px; }
+  .player-hand[data-dense="1"] { gap: 9px; }
+  .card-size-hand { width: 96px; height: 136px; }
+  .suit-cluster .card-size-hand:not(:first-child) { margin-left: -42px; }
+  .player-hand[data-dense="1"] .suit-cluster .card-size-hand:not(:first-child) { margin-left: -56px; }
   .card-size-hand .card-corner .rank { font-size: 17px; }
   .card-size-hand .card-pt-dot { top: 42px; font-size: 10px; }
   .card-size-hand .court-letter { font-size: 23px; }
@@ -2703,7 +2752,7 @@ button,
   .contract-pill .c-declarer { display: inline; margin-top: 0; margin-left: 6px; font-size: 11px; }
   .contract-pill .c-friend { margin-top: 0; margin-left: 6px; font-size: 10.5px; padding: 1px 6px; }
 
-  .score-gauge, .match-standings { display: none !important; }
+  .scoreboard-panel, .score-gauge, .match-standings { display: none !important; }
   .mobile-team-strip { display: flex; }
   .mobile-team-strip.hidden { display: none !important; }
 
@@ -2720,7 +2769,9 @@ button,
 
   .seat-card { min-width: 136px; padding: 5px 9px 5px 5px; }
   .seat-avatar-wrap { width: 38px; height: 38px; }
-  .card-size-hand { width: 76px; height: 110px; margin-left: -24px; }
+  .card-size-hand { width: 76px; height: 110px; }
+  .suit-cluster .card-size-hand:not(:first-child) { margin-left: -30px; }
+  .player-hand[data-dense="1"] .suit-cluster .card-size-hand:not(:first-child) { margin-left: -42px; }
   .card-size-trick { width: 70px; height: 100px; }
   .player-area { flex-direction: column; align-items: center; gap: 6px; }
   .player-meta-col { flex-direction: row; align-items: center; gap: 10px; }
@@ -3002,7 +3053,7 @@ button,
     padding: 0 3px;
     box-shadow: none;
   }
-  .card-tag-new { font-size: 7.5px; padding: 0 3px; bottom: 2px; right: 2px; }
+  .card-tag-new { font-size: 7.5px; padding: 0 3px; bottom: 2px; left: auto; right: 2px; transform: none; }
   .hint-strip { display: none !important; }
 
   /* Mobile Modals: single-screen Welcome fit & zero horizontal/vertical clipping */
@@ -3046,7 +3097,8 @@ button,
   .welcome-diff-row .segmented,
   .setting-row .segmented { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
   .segmented button { padding: 6px 5px; font-size: 11px; white-space: nowrap; text-align: center; }
-  .welcome-cards { gap: 7px; }
+  .welcome-cards { gap: 6px; }
+  .welcome-colophon { margin-top: 7px; padding-top: 6px; font-size: 10px; gap: 5px; }
   .mode-card {
     display: grid;
     grid-template-columns: 30px 1fr;

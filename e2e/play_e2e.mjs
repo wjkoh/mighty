@@ -300,7 +300,7 @@ async function playCompleteRoundAsHuman(cdp, { bidMode = 'coach', testIllegalFir
         await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'auto coach bid popover');
         stats.coachUsedCount++;
         const coachBody = await cdp.eval(`document.getElementById('coach-body').textContent`);
-        if (coachBody.startsWith('Declare Deal Miss') && snap.dealMissExists) {
+        if (coachBody.startsWith('Call Deal Miss') && snap.dealMissExists) {
           await cdp.click('#btn-deal-miss');
         } else if (coachBody.startsWith('Bid ') && snap.bidBtnEnabled) {
           await cdp.click('#btn-submit-bid');

@@ -13,8 +13,8 @@ import {
   getJokerCallCard,
   isPointCard,
   createCardElement,
-} from './cards-svg.js?v=20261227t';
-import { SUIT_NAMES, t } from '../i18n.js?v=20261227t';
+} from './cards-svg.js?v=20261227u';
+import { SUIT_NAMES, t } from '../i18n.js?v=20261227u';
 
 const GUIDE_TABS = {
   en: [
@@ -263,7 +263,7 @@ export class GuideController {
         rank: '#2',
         card: JOKER_ID,
         title: isKo ? '조커 (2~9트릭 최강)' : 'Joker (Tricks 2–9)',
-        desc: isKo ? '마이티 제외 승리 (초·막구·콜 제외)' : 'Beats all except Mighty (Tricks 2–9)',
+        desc: isKo ? '마이티 외 승리 (초구, 막구, 조커콜 제외)' : 'Beats all except Mighty (Tricks 2–9)',
       },
     ];
     if (trumpSample !== null) {
@@ -334,7 +334,7 @@ export class GuideController {
         <div class="guide-grid-2">
           <div class="guide-box accent-gold">
             <h4>여당 승리 (획득 ≥ 공약)</h4>
-            <p>기본 단위 = <code>(획득 − 공약) + 2×(공약 − 기준) + 1</code><br/>배수: <strong>런(20점) ×2</strong>, <strong>노기루다 ×2</strong>, <strong>노프렌드 ×2</strong>.<br/>분배: 주공 +2배, 프렌드 +1배, 야당 각 −1배 (단독 시 주공 +4배).</p>
+            <p>기본 단위 = <code>(획득 − 공약) + 2×(공약 − 기준) + 1</code> (기준: 기루다 13, 노기루다 12)<br/>배수: <strong>런(20점) ×2</strong>, <strong>노기루다 ×2</strong>, <strong>노프렌드 ×2</strong>.<br/>분배: 주공 +2배, 프렌드 +1배, 야당 각 −1배 (단독 시 주공 +4배).</p>
           </div>
           <div class="guide-box accent-jade">
             <h4>야당 승리 (획득 &lt; 공약)</h4>
@@ -355,7 +355,7 @@ export class GuideController {
         <div class="guide-grid-2">
           <div class="guide-box accent-gold">
             <h4>Ruling Party Wins (Captured ≥ Bid)</h4>
-            <p>Base = <code>(Captured − Bid) + 2×(Bid − Min) + 1</code><br/>Multipliers: <strong>Run (20 pts) ×2</strong>, <strong>No-Giruda ×2</strong>, <strong>No-Friend ×2</strong>.<br/>Payout: Declarer +2u, Friend +1u, each defender −1u (Solo: Declarer +4u).</p>
+            <p>Base = <code>(Captured − Bid) + 2×(Bid − Min) + 1</code> (Min: 13 suited, 12 NT)<br/>Multipliers: <strong>Run (20 pts) ×2</strong>, <strong>No-Giruda ×2</strong>, <strong>No-Friend ×2</strong>.<br/>Payout: Declarer +2u, Friend +1u, each defender −1u (Solo: Declarer +4u).</p>
           </div>
           <div class="guide-box accent-jade">
             <h4>Opposition Wins (Captured &lt; Bid)</h4>
@@ -379,8 +379,8 @@ export class GuideController {
             <p>바닥에 버린 점수 카드도 주공 점수로 들어갑니다. 보조 무늬의 10, J, Q를 버리면 점수를 안전하게 확보하면서 그 무늬를 비워 기루다로 제압할 수 있습니다.</p>
           </div>
           <div class="tactic-card">
-            <h4>2. 주공은 2트릭부터 기루다를 뽑으세요</h4>
-            <p>초구 제한이 풀리는 2트릭부터 높은 기루다(A, K)로 선공해 야당 기루다를 소진시키세요. 야당 기루다가 사라지면 다른 무늬 A와 K가 안전하게 통과합니다.</p>
+            <h4>2. 초간을 경계하고, 2트릭부터 기루다를 뽑으세요 (탈기)</h4>
+            <p>초구에는 주공이 기루다를 못 내지만 무늬가 빈 야당은 첫 턴부터 기루다로 제압(초간)할 수 있습니다. 2트릭부터 높은 기루다(A, K)로 야당 기루다를 소진시키면 다른 무늬 A와 K가 안전하게 통과합니다.</p>
           </div>
           <div class="tactic-card">
             <h4>3. 아군이 이기는 트릭에는 점수를 몰아주세요</h4>
@@ -404,8 +404,8 @@ export class GuideController {
             <p>Buried point cards count for Declarer. Discarding unprotected off-suit 10s, Js, or Qs banks safe points and opens a short-suit void for ruffing.</p>
           </div>
           <div class="tactic-card">
-            <h4>2. Draw Enemy Trumps Starting on Trick 2</h4>
-            <p>Lead high Giruda (A, K) on Tricks 2–4 to strip Opposition trumps. Once defenders run out of Giruda, your side-suit Aces and Kings cash cleanly.</p>
+            <h4>2. Watch for Trick 1 Ruffs, Then Draw Trumps on Trick 2</h4>
+            <p>Declarer cannot lead Giruda on Trick 1, yet void defenders can ruff immediately. Lead high Giruda (A, K) starting on Trick 2 to strip enemy trumps so your side-suit Aces and Kings cash cleanly.</p>
           </div>
           <div class="tactic-card">
             <h4>3. Feed Winning Allies, Starve Opponents</h4>

@@ -407,6 +407,9 @@ func ApplyBid(state *State, player int, action BidAction) (*State, string, error
 
 	switch action.Type {
 	case "deal_miss":
+		if next.HasActedInBid[player] {
+			return nil, "", fmt.Errorf("player %d cannot call deal miss after acting in the auction", player)
+		}
 		if !IsDealMissEligible(next.Hands[player]) {
 			return nil, "", fmt.Errorf("player %d is not eligible for deal miss", player)
 		}
@@ -697,8 +700,11 @@ func AnalyzeHandLegality(state *State, player int) LegalAnalysis {
 }
 
 // LegalJokerLeadSuits returns the suits legal to declare when leading the Joker.
-// On Trick 1, Giruda cannot be declared (consistent with Trick 1 Giruda restriction).
+// On Trick 1, Giruda cannot be declared. On Trick 10, Joker has zero power and cannot declare a suit.
 func LegalJokerLeadSuits(state *State) []Suit {
+	if state.TrickNumber >= TotalTricks {
+		return nil
+	}
 	if state.TrickNumber == 1 && state.Giruda != SuitNoTrump {
 		out := make([]Suit, 0, 3)
 		for _, s := range AllSuits {
@@ -730,8 +736,13 @@ func LegalMoves(state *State, player int) []PlayMove {
 
 	for _, c := range analysis.LegalCards {
 		if isLeader && c.IsJoker() {
-			for _, s := range LegalJokerLeadSuits(state) {
-				moves = append(moves, PlayMove{Card: c, JokerSuit: s, JokerCall: false})
+			suits := LegalJokerLeadSuits(state)
+			if len(suits) == 0 {
+				moves = append(moves, PlayMove{Card: c, JokerSuit: -1, JokerCall: false})
+			} else {
+				for _, s := range suits {
+					moves = append(moves, PlayMove{Card: c, JokerSuit: s, JokerCall: false})
+				}
 			}
 		} else if CanActivateJokerCall(state, c) {
 			moves = append(moves, PlayMove{Card: c, JokerSuit: -1, JokerCall: true})
@@ -801,11 +812,25 @@ func ResolveTrickWinnerIndex(plays []TrickPlay, giruda Suit, trickNumber int, le
 		}
 	}
 
-	// Fallback if powerless Joker led and nobody followed suit or trumped.
+	// Fallback if powerless Joker led and nobody followed declared suit (or Trick 10 no declared suit):
+	// the first non-Joker play establishes the effective suit and highest rank of that suit wins.
+	effSuit := Suit(-1)
+	bestIdx := -1
+	bestRank := Rank(-1)
 	for i, pl := range plays {
-		if !pl.Card.IsJoker() {
-			return i
+		if pl.Card.IsJoker() {
+			continue
 		}
+		if effSuit < 0 {
+			effSuit = pl.Card.Suit()
+		}
+		if pl.Card.Suit() == effSuit && pl.Card.Rank() > bestRank {
+			bestRank = pl.Card.Rank()
+			bestIdx = i
+		}
+	}
+	if bestIdx >= 0 {
+		return bestIdx
 	}
 	return 0
 }
@@ -849,17 +874,24 @@ func applyPlayInPlace(s *State, player int, move PlayMove, recordDetails bool) {
 		s.TrickLeader = player
 		if move.Card.IsJoker() {
 			legalSuits := LegalJokerLeadSuits(s)
-			chosen := legalSuits[0]
-			for _, ls := range legalSuits {
-				if ls == move.JokerSuit {
-					chosen = ls
-					break
+			if len(legalSuits) == 0 {
+				s.TrickJokerDeclaredSuit = -1
+				s.TrickLeadSuit = -1
+				s.TrickJokerCallActive = false
+				eventType = "joker_play"
+			} else {
+				chosen := legalSuits[0]
+				for _, ls := range legalSuits {
+					if ls == move.JokerSuit {
+						chosen = ls
+						break
+					}
 				}
+				s.TrickJokerDeclaredSuit = chosen
+				s.TrickLeadSuit = chosen
+				s.TrickJokerCallActive = false
+				eventType = "joker_lead"
 			}
-			s.TrickJokerDeclaredSuit = chosen
-			s.TrickLeadSuit = chosen
-			s.TrickJokerCallActive = false
-			eventType = "joker_lead"
 		} else {
 			s.TrickJokerDeclaredSuit = -1
 			s.TrickLeadSuit = move.Card.Suit()
@@ -870,6 +902,9 @@ func applyPlayInPlace(s *State, player int, move PlayMove, recordDetails bool) {
 				s.TrickJokerCallActive = false
 			}
 		}
+	} else if s.TrickLeadSuit < 0 && !move.Card.IsJoker() {
+		// Second player establishes lead suit after a powerless Trick 10 Joker lead.
+		s.TrickLeadSuit = move.Card.Suit()
 	}
 
 	if move.Card == mighty {
@@ -885,15 +920,20 @@ func applyPlayInPlace(s *State, player int, move PlayMove, recordDetails bool) {
 	s.CurrentTrick = append(s.CurrentTrick, TrickPlay{Player: player, Card: move.Card})
 
 	// Immediate Card Friend reveal when called card hits the table.
+	// If Declarer plays their own called card, reveal solo status (FriendPlayer stays -1).
 	friendJustRevealed := false
 	if !s.FriendRevealed &&
 		s.FriendSpec != nil &&
 		s.FriendSpec.Type == FriendTypeCard &&
-		move.Card == s.FriendSpec.Card &&
-		player != s.Declarer {
-		s.FriendPlayer = player
-		s.FriendRevealed = true
-		friendJustRevealed = true
+		move.Card == s.FriendSpec.Card {
+		if player != s.Declarer {
+			s.FriendPlayer = player
+			s.FriendRevealed = true
+			friendJustRevealed = true
+		} else {
+			s.FriendPlayer = -1
+			s.FriendRevealed = true
+		}
 	}
 
 	if recordDetails {
@@ -1018,6 +1058,9 @@ func (s *State) Progress() ScoreProgress {
 // ScoreRound computes the exact zero-sum Korean Mighty payout at the end of Trick 10.
 func ScoreRound(s *State) RoundResult {
 	declarer := s.Declarer
+	if declarer < 0 || declarer >= NumPlayers {
+		return RoundResult{}
+	}
 	friend := s.FriendPlayer
 	isNoFriend := s.FriendSpec != nil && s.FriendSpec.Type == FriendTypeNoFriend
 	isNoGiruda := s.Giruda == SuitNoTrump

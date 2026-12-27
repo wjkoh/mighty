@@ -250,6 +250,14 @@ async function assertNoGameplayOverlap(cdp, label) {
       const r = btn.getBoundingClientRect();
       if (r.left < -1 || r.right > vw + 1) issues.push('HUD button ' + (btn.id || btn.textContent.trim()) + ' clipped horizontally');
     }
+    // Mobile score strip must sit strictly ABOVE opponent seats when visible
+    const mtsEl = document.getElementById('mobile-team-strip');
+    if (vis(mtsEl) && seats.length > 0) {
+      const mtsR = mtsEl.getBoundingClientRect();
+      if (mtsR.bottom > seats[0].top + 2) {
+        issues.push('mobile-team-strip must sit above opponent seat cards');
+      }
+    }
     // Seats vs Seats + equal height
     if (seats.length > 1) {
       const hs = seats.map(s => s.bottom - s.top);
@@ -752,26 +760,38 @@ async function runSuite() {
     await assertNoGameplayOverlap(cdp, 'Mighty post-reload 390x664');
     console.log(`  ✓ Mid-hand mobile reload preserved Trick ${afterReload.trick} (${afterReload.handLen} cards in hand)`);
 
-    // 6. Desktop 1440x900 arc + suit-cluster preservation check
-    console.log('\n[Test 6] Desktop 1440x900 5-seat arc & suit-cluster layout check...');
-    await cdp.setViewport(1440, 900, false);
-    const desktopCheck = await cdp.eval(`(() => {
-      const s1 = document.getElementById('seat-1').getBoundingClientRect();
-      const s2 = document.getElementById('seat-2').getBoundingClientRect();
-      const s3 = document.getElementById('seat-3').getBoundingClientRect();
-      const s4 = document.getElementById('seat-4').getBoundingClientRect();
-      const clusters = document.querySelectorAll('#player-hand .suit-cluster').length;
-      return {
-        s1LeftOfS2: s1.left < s2.left,
-        s4RightOfS3: s4.right > s3.right,
-        s2AboveS1: s2.top < s1.top,
-        s3AboveS4: s3.top < s4.top,
-        clusters,
-      };
-    })()`);
-    assert(desktopCheck.s1LeftOfS2 && desktopCheck.s4RightOfS3 && desktopCheck.s2AboveS1 && desktopCheck.s3AboveS4 && desktopCheck.clusters >= 1, `Desktop 5-seat arc/clusters broken: ${JSON.stringify(desktopCheck)}`);
+    // 6. Desktop 1280x720, 1440x900, and 1920x1080 arc + suit-cluster separation check
+    console.log('\n[Test 6] Desktop 1280x720 / 1440x900 / 1920x1080 5-seat arc & suit-cluster check...');
+    for (const [dw, dh] of [[1280, 720], [1920, 1080], [1440, 900]]) {
+      await cdp.setViewport(dw, dh, false);
+      await sleep(80);
+      const desktopCheck = await cdp.eval(`(() => {
+        const s1 = document.getElementById('seat-1').getBoundingClientRect();
+        const s2 = document.getElementById('seat-2').getBoundingClientRect();
+        const s3 = document.getElementById('seat-3').getBoundingClientRect();
+        const s4 = document.getElementById('seat-4').getBoundingClientRect();
+        const clusters = [...document.querySelectorAll('#player-hand .suit-cluster')].map(el => el.getBoundingClientRect());
+        let crossOverlap = false;
+        for (let i = 0; i < clusters.length - 1; i++) {
+          if (clusters[i].right > clusters[i + 1].left + 1) crossOverlap = true;
+        }
+        return {
+          s1LeftOfS2: s1.left < s2.left,
+          s4RightOfS3: s4.right > s3.right,
+          s2AboveS1: s2.top < s1.top,
+          s3AboveS4: s3.top < s4.top,
+          clusters: clusters.length,
+          crossOverlap,
+          sbUnified: !!document.querySelector('#scoreboard-panel #sb-round-lbl') && !!document.querySelector('#scoreboard-panel #sb-total-lbl'),
+        };
+      })()`);
+      assert(
+        desktopCheck.s1LeftOfS2 && desktopCheck.s4RightOfS3 && desktopCheck.s2AboveS1 && desktopCheck.s3AboveS4 && desktopCheck.clusters >= 1 && !desktopCheck.crossOverlap && desktopCheck.sbUnified,
+        `Desktop ${dw}x${dh} 5-seat arc/clusters broken: ${JSON.stringify(desktopCheck)}`
+      );
+    }
     await cdp.shot('mighty-desktop-sanity-1440');
-    console.log(`  ✓ Desktop 1440x900 5-seat arc & ${desktopCheck.clusters} suit clusters preserved intact`);
+    console.log('  ✓ Desktop 1280x720, 1440x900, and 1920x1080 5-seat arc, unified scoreboard & suit clusters verified');
 
     // 7. URL ?lang=ko / ?lang=en + history.replaceState check
     console.log('\n[Test 7] URL ?lang=ko / ?lang=en query parameter & replaceState sync...');

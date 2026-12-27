@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Mighty (마이티) | 5-Player Korean Card Game</title>
+  <title>Mighty | Korea's Classic 5-Player Card Game</title>
   <meta name="description" content="Play South Korea's classic 5-player trick-taking card game Mighty (마이티) in your browser against Go WebAssembly AI bots, with a 3-minute tutorial, visual guide, and English/Korean support." />
   <meta name="theme-color" content="#191c24" />
-  <link rel="stylesheet" href="./css/style.css?v=20261227t" />
+  <link rel="stylesheet" href="./css/style.css?v=20261227u" />
 </head>
 <body>
   <!-- Full-viewport WebGL2 Balatro-Inspired Domain-Warped Liquid Plasma Vortex -->
@@ -20,7 +20,7 @@
           <rect x="5" y="0" width="1" height="1" fill="currentColor"/><rect x="4" y="1" width="3" height="1" fill="currentColor"/><rect x="3" y="2" width="5" height="1" fill="currentColor"/><rect x="2" y="3" width="7" height="1" fill="currentColor"/><rect x="1" y="4" width="9" height="1" fill="currentColor"/><rect x="0" y="5" width="11" height="2" fill="currentColor"/><rect x="1" y="7" width="4" height="1" fill="currentColor"/><rect x="6" y="7" width="4" height="1" fill="currentColor"/><rect x="2" y="8" width="2" height="1" fill="currentColor"/><rect x="5" y="8" width="1" height="1" fill="currentColor"/><rect x="7" y="8" width="2" height="1" fill="currentColor"/><rect x="4" y="9" width="3" height="1" fill="currentColor"/><rect x="3" y="10" width="5" height="1" fill="currentColor"/>
         </svg>
       </div>
-      <h1>MIGHTY <span class="ko-accent">마이티</span></h1>
+      <h1>MIGHTY</h1>
       <p id="loading-text">Starting Go WebAssembly AI engine…</p>
       <div class="loading-bar"><span></span></div>
     </div>
@@ -49,26 +49,35 @@
         <span id="contract-text">Auction in Progress</span>
       </div>
 
-      <!-- Visual 20-Point & 10-Trick Tug-of-War -->
-      <div id="score-gauge" class="score-gauge hidden">
-        <div class="score-split-head">
-          <div class="score-side-chip side-ruling" id="tile-ruling">
-            <span class="side-lbl" id="gauge-ruling-label">Ruling</span>
-            <strong class="side-num" id="gauge-ruling-val">0</strong>
-            <span class="side-sub" id="gauge-target-val">/13</span>
+      <!-- Unified Scoreboard Card (This Round 20-Pt / 10-Trick + Cumulative Total Score) -->
+      <div class="scoreboard-panel" id="scoreboard-panel">
+        <div id="score-gauge" class="score-gauge hidden">
+          <div class="sb-sec-head">
+            <span id="sb-round-lbl">This Round</span>
+            <span class="sb-sec-sub" id="sb-round-sub">20 pts · 10T</span>
           </div>
-          <div class="score-side-chip side-opp" id="tile-opp">
-            <strong class="side-num" id="gauge-opp-val">0</strong>
-            <span class="side-lbl" id="gauge-opp-label">Opp</span>
+          <div class="score-split-head">
+            <div class="score-side-chip side-ruling" id="tile-ruling">
+              <span class="side-lbl" id="gauge-ruling-label">Ruling</span>
+              <strong class="side-num" id="gauge-ruling-val">0</strong>
+              <span class="side-sub" id="gauge-target-val">/13</span>
+            </div>
+            <div class="score-side-chip side-opp" id="tile-opp">
+              <strong class="side-num" id="gauge-opp-val">0</strong>
+              <span class="side-lbl" id="gauge-opp-label">Opp</span>
+            </div>
           </div>
+          <div class="gauge-pips" id="gauge-pips" aria-label="Points captured this hand"></div>
+          <div class="trick-dots-bar" id="gauge-trick-dots" aria-label="Tricks taken this hand"></div>
         </div>
-        <div class="gauge-pips" id="gauge-pips" aria-label="Points captured this hand"></div>
-        <div class="trick-dots-bar" id="gauge-trick-dots" aria-label="Tricks taken this hand"></div>
-      </div>
 
-      <!-- Visual Overall Cumulative Score Bars (across rounds) -->
-      <div class="match-standings" id="match-standings" aria-label="Cumulative match standings">
-        <div class="ms-list" id="ms-list"></div>
+        <div class="match-standings" id="match-standings" aria-label="Cumulative match standings">
+          <div class="sb-sec-head">
+            <span id="sb-total-lbl">Total Score</span>
+            <span class="sb-sec-sub" id="sb-total-sub">All rounds</span>
+          </div>
+          <div class="ms-list" id="ms-list"></div>
+        </div>
       </div>
 
       <!-- Live AI Intelligence Meter -->
@@ -126,15 +135,7 @@
 
       <!-- Main 5-Player Table Stage -->
       <main class="table-stage" id="table-stage">
-        <!-- 4 AI Seats around upper & side arcs (top strip on mobile portrait) -->
-        <div class="seats-layer">
-          <section class="seat seat-1" id="seat-1" data-seat="1"></section>
-          <section class="seat seat-2" id="seat-2" data-seat="2"></section>
-          <section class="seat seat-3" id="seat-3" data-seat="3"></section>
-          <section class="seat seat-4" id="seat-4" data-seat="4"></section>
-        </div>
-
-        <!-- Compact Visual Mobile/Tablet Team Bar (10-Trick Dots + 20-Point Meter) -->
+        <!-- Compact Visual Mobile/Tablet Team Bar (Directly above opponent seats) -->
         <div class="mobile-team-strip hidden" id="mobile-team-strip" aria-label="Team scoreboard">
           <div class="mts-row">
             <span class="mts-side mts-ruling" id="mts-ruling">Ruling 0/13</span>
@@ -142,6 +143,14 @@
             <span class="mts-side mts-opp" id="mts-opp">0 Opp</span>
           </div>
           <div class="gauge-pips mts-pips" id="m-pt-pips" aria-hidden="true"></div>
+        </div>
+
+        <!-- 4 AI Seats around upper & side arcs (top strip on mobile portrait) -->
+        <div class="seats-layer">
+          <section class="seat seat-1" id="seat-1" data-seat="1"></section>
+          <section class="seat seat-2" id="seat-2" data-seat="2"></section>
+          <section class="seat seat-3" id="seat-3" data-seat="3"></section>
+          <section class="seat seat-4" id="seat-4" data-seat="4"></section>
         </div>
 
         <!-- Dramatic Event Banner -->
@@ -265,6 +274,13 @@
           <span id="w-c3-desc">Giruda power lab, scoring rules, core tactics, and EN/KO glossary.</span>
         </button>
       </div>
+      <div class="welcome-colophon">
+        <a href="https://wjkoh.com" target="_blank" rel="noopener noreferrer" id="w-author-link">Built by Woojong Koh</a>
+        <span class="meta-sep">·</span>
+        <a href="https://github.com/wjkoh/mighty" target="_blank" rel="noopener noreferrer" id="w-oss-link">GitHub</a>
+        <span class="meta-sep">·</span>
+        <a href="https://wjkoh.com/whist/" id="w-cross-link">Play Classic Whist →</a>
+      </div>
     </div>
   </div>
 
@@ -294,8 +310,8 @@
       </div>
       <div class="settings-list">
         <div class="setting-row">
-          <label id="s-diff-lbl">Bot Strength</label>
-          <div class="segmented" id="settings-diff-seg">
+          <span class="setting-label" id="s-diff-lbl">Bot Strength</span>
+          <div class="segmented" id="settings-diff-seg" role="group" aria-labelledby="s-diff-lbl">
             <button type="button" data-diff="adaptive" class="active">Adaptive</button>
             <button type="button" data-diff="casual">Casual</button>
             <button type="button" data-diff="club">Club</button>
@@ -303,15 +319,15 @@
           </div>
         </div>
         <div class="setting-row">
-          <label id="s-lang-lbl">Language</label>
-          <div class="segmented" id="settings-lang-seg">
+          <span class="setting-label" id="s-lang-lbl">Language</span>
+          <div class="segmented" id="settings-lang-seg" role="group" aria-labelledby="s-lang-lbl">
             <button type="button" data-lang="en">English</button>
             <button type="button" data-lang="ko">한국어</button>
           </div>
         </div>
         <div class="setting-row">
-          <label id="s-speed-lbl">Bot Pace</label>
-          <div class="segmented" id="settings-speed-seg">
+          <span class="setting-label" id="s-speed-lbl">Bot Pace</span>
+          <div class="segmented" id="settings-speed-seg" role="group" aria-labelledby="s-speed-lbl">
             <button type="button" data-speed="relaxed">Relaxed</button>
             <button type="button" data-speed="normal">Normal</button>
             <button type="button" data-speed="brisk">Brisk</button>
@@ -360,7 +376,9 @@
         <button type="button" id="btn-settings-reset" class="btn btn-ghost">Reset Scores</button>
       </div>
       <div class="settings-meta">
-        <a href="https://github.com/wjkoh/mighty" target="_blank" rel="noopener noreferrer" id="s-oss-link">Open-Source Go + WASM · GitHub</a>
+        <a href="https://wjkoh.com" target="_blank" rel="noopener noreferrer" id="s-author-link">Built by Woojong Koh</a>
+        <span class="meta-sep">·</span>
+        <a href="https://github.com/wjkoh/mighty" target="_blank" rel="noopener noreferrer" id="s-oss-link">GitHub</a>
         <span class="meta-sep">·</span>
         <a href="https://wjkoh.com/whist/" id="s-whist-link">Play Classic Whist →</a>
       </div>
@@ -368,6 +386,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=20261227t"></script>
+  <script type="module" src="./js/app.js?v=20261227u"></script>
 </body>
 </html>

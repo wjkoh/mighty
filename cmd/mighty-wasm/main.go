@@ -90,6 +90,9 @@ func handleCall(_ js.Value, args []js.Value) (out any) {
 		if req.State == nil {
 			return encodeResp(apiResponse{OK: false, Error: "state required"})
 		}
+		if req.State.Declarer < 0 || req.State.Declarer >= engine.NumPlayers {
+			return encodeResp(apiResponse{OK: false, Error: "invalid declarer"})
+		}
 		st, err := engine.ApplyKittyDiscard(req.State, req.Discards, req.NewGiruda)
 		if err != nil {
 			return encodeResp(apiResponse{OK: false, Error: err.Error()})
@@ -99,6 +102,9 @@ func handleCall(_ js.Value, args []js.Value) (out any) {
 	case "applyFriend":
 		if req.State == nil {
 			return encodeResp(apiResponse{OK: false, Error: "state required"})
+		}
+		if req.State.Declarer < 0 || req.State.Declarer >= engine.NumPlayers {
+			return encodeResp(apiResponse{OK: false, Error: "invalid declarer"})
 		}
 		st, err := engine.ApplyFriendSelection(req.State, req.Friend)
 		if err != nil {
@@ -143,7 +149,7 @@ func handleCall(_ js.Value, args []js.Value) (out any) {
 		}
 		legal := engine.AnalyzeHandLegality(req.State, 0)
 		prog := req.State.Progress()
-		dm := req.State.Phase == engine.PhaseBidding && engine.IsDealMissEligible(req.State.Hands[0])
+		dm := req.State.Phase == engine.PhaseBidding && !req.State.HasActedInBid[0] && engine.IsDealMissEligible(req.State.Hands[0])
 		return encodeResp(apiResponse{
 			OK:         true,
 			Legal:      &legal,
@@ -159,7 +165,7 @@ func handleCall(_ js.Value, args []js.Value) (out any) {
 func encodeStateResp(st *engine.State, redealReason string) string {
 	legal := engine.AnalyzeHandLegality(st, 0)
 	prog := st.Progress()
-	dm := st.Phase == engine.PhaseBidding && engine.IsDealMissEligible(st.Hands[0])
+	dm := st.Phase == engine.PhaseBidding && !st.HasActedInBid[0] && engine.IsDealMissEligible(st.Hands[0])
 	return encodeResp(apiResponse{
 		OK:           true,
 		State:        st,
