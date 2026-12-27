@@ -510,6 +510,39 @@ button,
 .ms-chip .ms-val { font-weight: 800; font-size: 11px; color: var(--ink); }
 .ms-chip .ms-val.pos { color: var(--jade-bright); }
 .ms-chip .ms-val.neg { color: var(--crimson-bright); }
+.ms-goal-note {
+  padding-top: 3px;
+  border-top: 1.5px solid #232b3d;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--amber-bright);
+  text-align: center;
+  line-height: 1.3;
+}
+.mts-goal {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--amber-bright);
+  text-align: center;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.result-road-box {
+  margin-top: 7px;
+  padding: 5px 9px;
+  background: #141925;
+  border: 2px solid #2c364d;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--amber-bright);
+  text-align: center;
+}
+.result-road-box.is-leading {
+  border-color: var(--jade-bright);
+  color: var(--jade-bright);
+}
 
 /* Compact Mobile/Tablet Live Team Score Strip */
 .mobile-team-strip {
@@ -2854,25 +2887,41 @@ button,
   .panel-actions { gap: 7px; margin-top: 8px; }
   .panel-actions .btn { height: 34px; padding: 0 12px; font-size: 12px; }
 
-  /* Docked inline AI Coach bar on mobile — zero overlap with seats, cards, or Bidding buttons */
+  /* Ultra-compact single-row AI Coach strip on mobile — keeps table wide open */
   .coach-popover {
     position: relative;
     inset: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
     width: calc(100% - 12px);
     margin: 2px 6px 2px;
-    padding: 6px 10px;
-    border-width: 3px;
-    box-shadow: 0 3px 0 var(--ink-outline);
+    padding: 4px 7px;
+    border-width: 2px;
+    box-shadow: 0 2px 0 var(--ink-outline);
     flex-shrink: 0;
   }
-  .coach-head { margin-bottom: 3px; gap: 6px; }
-  .coach-head strong { font-size: 12px; }
-  .coach-winrate { font-size: 10.5px; padding: 1px 6px; }
-  .coach-popover .icon-close { width: 24px; height: 24px; font-size: 15px; }
-  .coach-popover p { font-size: 11.5px; line-height: 1.35; }
+  .coach-popover.hidden { display: none !important; }
+  .coach-head { display: contents; }
+  .coach-head strong { display: none; }
+  .coach-popover p { order: 1; flex: 1 1 auto; min-width: 0; font-size: 11px; line-height: 1.25; }
+  .coach-winrate { order: 2; flex-shrink: 0; font-size: 9.5px; padding: 1px 5px; }
+  .coach-popover .icon-close { order: 3; flex-shrink: 0; width: 20px; height: 20px; font-size: 13px; }
 
   .player-dock { padding: 0 6px max(8px, env(safe-area-inset-bottom)); flex-shrink: 0; }
-  .player-area { gap: 4px; }
+  .player-area { gap: 3px; }
+  .player-meta {
+    padding: 2px 9px;
+    gap: 6px;
+    border-width: 1.5px;
+    box-shadow: none;
+    background: rgba(18, 22, 33, 0.78);
+    min-width: auto;
+  }
+  .player-meta.is-active { outline-width: 2px; }
+  .player-id-row { gap: 5px; }
+  .player-name { font-size: 12px; }
+  .player-stats-row { font-size: 10.5px; }
   .player-hand {
     width: 100%;
     flex-wrap: wrap;
@@ -2962,23 +3011,24 @@ button,
     box-shadow: none;
   }
   .card-tag-new { font-size: 7.5px; padding: 0 3px; bottom: 2px; right: 2px; }
-  .hint-strip { font-size: 11px; padding: 4px 9px; margin-bottom: 3px; }
+  .hint-strip { display: none !important; }
 
   /* Mobile Modals: single-screen Welcome fit & zero horizontal/vertical clipping */
   .modal-card { max-width: calc(100vw - 16px); max-height: calc(100dvh - 22px); overflow-x: clip; }
   .modal-welcome { padding: 12px 12px 14px; }
   .modal-settings { padding: 14px 12px 12px; max-height: calc(100svh - 20px); }
   .modal-guide, .modal-result { padding: 16px 14px; }
-  .result-hero { margin-bottom: 10px; }
-  .result-hero h2 { font-size: 20px; margin-bottom: 10px; text-shadow: 2px 2px 0 var(--ink-outline); }
-  .result-score-grid { gap: 8px; margin-bottom: 6px; }
-  .result-score-tile { padding: 8px 8px; }
-  .rst-num { font-size: 24px; }
-  .rst-sub { font-size: 10.5px; }
+  .result-hero { margin-bottom: 8px; }
+  .result-hero h2 { font-size: 19px; margin-bottom: 8px; text-shadow: 2px 2px 0 var(--ink-outline); }
+  .result-score-grid { gap: 8px; margin-bottom: 5px; }
+  .result-score-tile { padding: 7px 8px; }
+  .rst-num { font-size: 22px; }
+  .rst-sub { font-size: 10px; }
+  .result-road-box { margin-top: 5px; padding: 4px 7px; font-size: 10px; }
   .result-desktop-only { display: none; }
-  .result-kitty-reveal { padding: 6px 10px; font-size: 12px; margin-bottom: 10px; }
-  .result-table { font-size: 12.5px; margin-bottom: 12px; }
-  .result-table th, .result-table td { padding: 6px 5px; }
+  .result-kitty-reveal { padding: 5px 9px; font-size: 11.5px; margin-bottom: 8px; }
+  .result-table { font-size: 12px; margin-bottom: 9px; }
+  .result-table th, .result-table td { padding: 5px 5px; }
   .ai-adapt-card { margin: 10px 0 12px; padding: 9px 11px; gap: 6px; }
   .ai-adapt-title { font-size: 10.5px; }
   .ai-adapt-change { font-size: 12.5px; gap: 6px; }

@@ -1,5 +1,5 @@
 // Mighty — English (default) & Korean (한국어) Localization Dictionary
-import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261227q';
+import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261227r';
 
 export const SUIT_NAMES = {
   en: ['Spades', 'Diamonds', 'Hearts', 'Clubs', 'No-Giruda'],
@@ -89,6 +89,10 @@ export const STRINGS = {
     matchLeadYou: 'You Lead ({score})',
     matchLeadOther: '#1 {name} ({score})',
     matchAllTied: 'Total Tied (0)',
+    matchGoalRule: 'Highest cumulative score across rounds wins',
+    matchGoalLeadBy: 'Rank #1 ({score}) · Ahead by {gap} pts',
+    matchGoalTiedFirst: 'Tied #1 ({score}) · Win next round to break ahead',
+    matchGoalTrailBy: 'Rank #{rank} ({score}) · {gap} pts behind {name}',
     handMadeContract: 'Bid Made!',
     handDefeatedContract: 'Opp Wins Hand!',
     handNeedPts: 'Need {n} pts',
@@ -348,6 +352,10 @@ export const STRINGS = {
     matchLeadYou: '나 1위 ({score})',
     matchLeadOther: '1위 {name} ({score})',
     matchAllTied: '누적 동점 (0)',
+    matchGoalRule: '여러 라운드 누적 최고점이 우승',
+    matchGoalLeadBy: '누적 1위 ({score}점) · {gap}점 차 선두',
+    matchGoalTiedFirst: '공동 1위 ({score}점) · 다음 판 승리로 단독 선두',
+    matchGoalTrailBy: '누적 {rank}위 ({score}점) · {name}에 {gap}점 뒤짐',
     handMadeContract: '공약 달성!',
     handDefeatedContract: '야당 저지 확정!',
     handNeedPts: '공약까지 {n}점',

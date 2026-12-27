@@ -600,8 +600,17 @@ async function runSuite() {
         await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
         testedForcedOneTap = true;
       } else if (!testedTwoTapSwitch) {
-        const touchAction = await cdp.eval(`getComputedStyle(document.querySelector('#player-hand .playing-card')).touchAction`);
-        assert(touchAction.includes('manipulation'), `Expected touch-action: manipulation on cards, got: ${touchAction}`);
+        const mobileDefaults = await cdp.eval(`({
+          twoTapDefault: window.__mightyApp.isTwoTapActive(),
+          hintHidden: getComputedStyle(document.getElementById('hint-strip')).display === 'none',
+          touchAction: getComputedStyle(document.querySelector('#player-hand .playing-card')).touchAction,
+        })`);
+        assert(mobileDefaults.twoTapDefault === false, `Expected 1-tap default on mobile Mighty, got ${mobileDefaults.twoTapDefault}`);
+        assert(mobileDefaults.hintHidden, 'Expected #hint-strip hidden on mobile Mighty');
+        assert(mobileDefaults.touchAction.includes('manipulation'), `Expected touch-action: manipulation on cards, got: ${mobileDefaults.touchAction}`);
+
+        // Enable opt-in Two-Tap temporarily to verify front-of-deck staging + HUD toggle coherence
+        await cdp.eval(`window.__mightyApp.prefs.twoTapPlay = true; window.__mightyApp.savePrefs(); window.__mightyApp.applyPrefsToUI();`);
         await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
         const staged1 = await cdp.eval(`({
           handLen: window.__mightyApp.state.hands[0].length,
@@ -610,7 +619,7 @@ async function runSuite() {
           hasTag: !!document.querySelector('#trick-slots .slot-0 .stage-play-tag'),
           hasGhost: !!document.querySelector('#player-hand .playing-card.card-staged-ghost'),
         })`);
-        assert(staged1.handLen === st.handLen && staged1.staged !== null && staged1.slotStaged && staged1.hasTag && staged1.hasGhost, `Tap 1 must stage card in slot-0: ${JSON.stringify(staged1)}`);
+        assert(staged1.handLen === st.handLen && staged1.staged !== null && staged1.slotStaged && staged1.hasTag && staged1.hasGhost, `Opt-in Tap 1 must stage card in slot-0: ${JSON.stringify(staged1)}`);
         await cdp.shot('mighty-mobile-staged-cardA');
 
         // Regression: HUD toggles (AI Coach, Cards tracker, Language) keep staged card intact
@@ -626,24 +635,25 @@ async function runSuite() {
         assert(stagedKo.staged === staged1.staged && stagedKo.tag === '탭해서 내기', `HUD toggles corrupted Mighty staged card: ${JSON.stringify(stagedKo)}`);
         await cdp.touchTap('#btn-lang');
 
-        // Switch selection to another legal card, return via ghost slot, then stage & tap front card to submit
+        // Switch selection to another legal card, return via ghost slot, then switch back to 1-tap default & play!
         await cdp.touchTap('#player-hand .playing-card:not(.card-illegal):not(.card-staged-ghost)');
         const staged2 = await cdp.eval(`({ handLen: window.__mightyApp.state.hands[0].length, staged: window.__mightyApp.stagedCard })`);
         assert(staged2.handLen === st.handLen && staged2.staged !== staged1.staged, 'Switching selection must swap stagedCard without playing');
         await cdp.touchTap('#player-hand .playing-card.card-staged-ghost');
         assert(await cdp.eval(`window.__mightyApp.stagedCard === null && !document.querySelector('#trick-slots .slot-0.is-staged')`), 'Ghost return slot must return card to hand');
 
+        await cdp.eval(`window.__mightyApp.prefs.twoTapPlay = false; window.__mightyApp.savePrefs(); window.__mightyApp.applyPrefsToUI();`);
         await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
-        await cdp.touchTap('#trick-slots .slot-0 .playing-card.card-staged');
         testedTwoTapSwitch = true;
       } else if (!testedPlayBtn) {
+        await cdp.eval(`window.__mightyApp.prefs.twoTapPlay = true; window.__mightyApp.savePrefs(); window.__mightyApp.applyPrefsToUI();`);
         await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
         await cdp.waitFor(`!!document.querySelector('#trick-slots .slot-0 .stage-play-tag')`, 'staged play tag');
         await cdp.touchTap('#trick-slots .slot-0 .stage-play-tag');
+        await cdp.eval(`window.__mightyApp.prefs.twoTapPlay = false; window.__mightyApp.savePrefs(); window.__mightyApp.applyPrefsToUI();`);
         testedPlayBtn = true;
       } else {
         await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
-        await cdp.touchTap('#trick-slots .slot-0 .playing-card.card-staged');
       }
 
       await sleep(110);
@@ -695,9 +705,7 @@ async function runSuite() {
     await cdp.waitFor(`!document.getElementById('result-modal').classList.contains('open')`, 'Round 2 started');
     await advanceToPlayingPhase(cdp);
     await cdp.waitFor(`window.__mightyApp.state?.currentPlayer === 0 && !window.__mightyApp.botBusy`, 'Round 2 Seat 0 turn');
-    const r2LegalLen = await cdp.eval(`window.__mightyApp.legal.legalCards.length`);
     await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
-    if (r2LegalLen > 1) await cdp.touchTap('#trick-slots .slot-0 .playing-card.card-staged');
     await sleep(110);
     if (await cdp.eval(`!document.getElementById('phase-panel').classList.contains('hidden')`)) {
       const btnSel = await cdp.eval(`document.querySelector('#phase-panel button[data-joker-suit]') ? '#phase-panel button[data-joker-suit]' : '#phase-panel #btn-jc-no'`);
