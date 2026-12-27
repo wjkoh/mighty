@@ -1,5 +1,5 @@
 // Mighty — English (default) & Korean (한국어) Localization Dictionary
-import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261227m';
+import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261227n';
 
 export const SUIT_NAMES = {
   en: ['Spades', 'Diamonds', 'Hearts', 'Clubs', 'No-Giruda'],
@@ -329,7 +329,7 @@ export const STRINGS = {
     rolePassed: '패스',
     friendFirstTrick: '초구 프렌드',
     friendNoFriend: '노프렌드 (×2)',
-    tricksCount: '{n}승',
+    tricksCount: '{n}트릭',
     tricksWonTooltip: '{n}트릭 획득',
     tricksWonTooltipOne: '1트릭 획득',
     ptsCount: '{n}점',
@@ -427,7 +427,7 @@ export const STRINGS = {
     tag_no_friend: '노프렌드 ×2',
     resultColPlayer: '플레이어',
     resultColRole: '역할',
-    resultColTricks: '승수',
+    resultColTricks: '트릭',
     resultColDelta: '이번 판',
     resultColTotal: '누적',
     btnNextRound: '다음 판',

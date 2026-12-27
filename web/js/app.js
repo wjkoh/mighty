@@ -1,8 +1,8 @@
 // Mighty (마이티) — Main Game Controller (Go WASM Worker + WebGL2 + SVG Cards + Bilingual Guide)
 
-import { TableGL } from './webgl/table-gl.js?v=20261227m';
-import { sound } from './audio/sound.js?v=20261227m';
-import { bgm } from './audio/bgm.js?v=20261227m';
+import { TableGL } from './webgl/table-gl.js?v=20261227n';
+import { sound } from './audio/sound.js?v=20261227n';
+import { bgm } from './audio/bgm.js?v=20261227n';
 import {
   SUIT_SPADES,
   SUIT_DIAMONDS,
@@ -18,9 +18,9 @@ import {
   getJokerCallCard,
   formatCardText,
   createCardElement,
-} from './ui/cards-svg.js?v=20261227m';
-import { GuideController, renderCardTracker } from './ui/guide.js?v=20261227m';
-import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227m';
+} from './ui/cards-svg.js?v=20261227n';
+import { GuideController, renderCardTracker } from './ui/guide.js?v=20261227n';
+import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227n';
 
 const STORAGE_KEY = 'mighty_prefs_v1';
 const SESSION_KEY = 'mighty_session_v1';
@@ -48,7 +48,7 @@ const PACE_MS = {
 // ==================== WASM WORKER RPC CLIENT ====================
 class WasmEngineClient {
   constructor() {
-    this.worker = new Worker('./js/wasm-worker.js?v=20261227m');
+    this.worker = new Worker('./js/wasm-worker.js?v=20261227n');
     this.nextId = 1;
     this.pending = new Map();
     this.fatalError = null;
