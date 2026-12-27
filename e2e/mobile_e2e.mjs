@@ -534,12 +534,24 @@ async function runSuite() {
     await advanceToPlayingPhase(cdp);
     await cdp.waitFor(`window.__mightyApp.state?.currentPlayer === 0 && !window.__mightyApp.botBusy`, 'seat 0 play turn');
 
-    // Tap a legal card (handling optional Joker/Joker-Call popup if triggered)
+    // Two-Tap Mobile Confirmation check: Tap 1 selects card without playing; Tap 2 submits!
+    const handBeforeTap1 = await cdp.eval(`window.__mightyApp.state.hands[0].length`);
     await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
+    const armedCheck = await cdp.eval(`({
+      handLen: window.__mightyApp.state.hands[0].length,
+      armed: window.__mightyApp.armedCard,
+      confirmVisible: !document.getElementById('play-confirm-bar').classList.contains('hidden'),
+      hasArmedClass: !!document.querySelector('#player-hand .playing-card.card-armed'),
+    })`);
+    assert(armedCheck.handLen === handBeforeTap1, 'Tap 1 on mobile must NOT immediately play card');
+    assert(armedCheck.armed !== null && armedCheck.confirmVisible && armedCheck.hasArmedClass, `Tap 1 should arm card & show confirm bar: ${JSON.stringify(armedCheck)}`);
+    await cdp.shot('mighty-mobile-armed-664');
+    // Tap 2 on the armed card submits it (handling optional Joker/Joker-Call popup if triggered)
+    await cdp.touchTap('#player-hand .playing-card.card-armed');
     await sleep(120);
     const hasPendingPrompt = await cdp.eval(`!document.getElementById('phase-panel').classList.contains('hidden')`);
     if (hasPendingPrompt) {
-      const btnSel = await cdp.eval(`document.querySelector('#phase-panel button[data-jokersuit], #phase-panel #btn-jc-no') ? (document.querySelector('#phase-panel button[data-jokersuit]') ? '#phase-panel button[data-jokersuit]' : '#phase-panel #btn-jc-no') : null`);
+      const btnSel = await cdp.eval(`document.querySelector('#phase-panel button[data-joker-suit], #phase-panel #btn-jc-no') ? (document.querySelector('#phase-panel button[data-joker-suit]') ? '#phase-panel button[data-joker-suit]' : '#phase-panel #btn-jc-no') : null`);
       if (btnSel) await cdp.touchTap(btnSel);
     }
 
@@ -547,21 +559,23 @@ async function runSuite() {
     await cdp.waitFor(`document.querySelectorAll('#trick-slots .trick-slot .playing-card').length === 5`, '5 cards on table');
     const trickAudit = await assertNoGameplayOverlap(cdp, 'Mighty 5-card active trick 390x664');
     await cdp.shot('mighty-mobile-active-trick-664');
-    console.log(`  ✓ Verified 5-card active trick on 390x664: ${trickAudit.slotsCount} played cards, ${trickAudit.seatsCount} AI seats, ZERO overlaps!`);
+    console.log(`  ✓ Verified two-tap confirm + 5-card active trick on 390x664: ${trickAudit.slotsCount} played cards, ${trickAudit.seatsCount} AI seats, ZERO overlaps!`);
 
-    // Also verify on 375x667 (iPhone SE)
+    // Also verify Play-button confirm on 375x667 (iPhone SE)
     await cdp.waitFor(`window.__mightyApp.state?.currentPlayer === 0 && !window.__mightyApp.botBusy && !window.__mightyApp.trickFreeze`, 'next play turn');
     await cdp.setViewport(375, 667, true);
     await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
+    await cdp.waitFor(`!document.getElementById('play-confirm-bar').classList.contains('hidden')`, 'confirm bar on 375x667');
+    await cdp.touchTap('#btn-confirm-play');
     await sleep(120);
     const hasPrompt2 = await cdp.eval(`!document.getElementById('phase-panel').classList.contains('hidden')`);
     if (hasPrompt2) {
-      const btnSel = await cdp.eval(`document.querySelector('#phase-panel button[data-jokersuit]') ? '#phase-panel button[data-jokersuit]' : '#phase-panel #btn-jc-no'`);
+      const btnSel = await cdp.eval(`document.querySelector('#phase-panel button[data-joker-suit]') ? '#phase-panel button[data-joker-suit]' : '#phase-panel #btn-jc-no'`);
       await cdp.touchTap(btnSel);
     }
     await cdp.waitFor(`document.querySelectorAll('#trick-slots .trick-slot .playing-card').length === 5`, '5 cards on 375x667');
     await assertNoGameplayOverlap(cdp, 'Mighty 5-card active trick 375x667');
-    console.log('  ✓ Verified 5-card active trick on 375x667 (iPhone SE): ZERO overlaps!');
+    console.log('  ✓ Verified Play-button confirm + 5-card active trick on 375x667 (iPhone SE): ZERO overlaps!');
 
     // 5. Mobile mid-hand reload persistence
     console.log('\n[Test 5] Mobile mid-hand reload persistence...');

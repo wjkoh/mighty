@@ -3,7 +3,7 @@
 //   1. Scott Joplin — Solace: A Mexican Serenade (1909)
 //   2. Erik Satie — Gnossienne No. 1 (1890)
 
-import { sound } from './sound.js?v=20261227e';
+import { sound } from './sound.js?v=20261227f';
 
 const NOTE_FREQ = {};
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];

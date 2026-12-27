@@ -1,8 +1,8 @@
 // Mighty (마이티) — Main Game Controller (Go WASM Worker + WebGL2 + SVG Cards + Bilingual Guide)
 
 import { TableGL } from './webgl/table-gl.js';
-import { sound } from './audio/sound.js?v=20261227e';
-import { bgm } from './audio/bgm.js?v=20261227e';
+import { sound } from './audio/sound.js?v=20261227f';
+import { bgm } from './audio/bgm.js?v=20261227f';
 import {
   SUIT_SPADES,
   SUIT_DIAMONDS,
@@ -20,7 +20,7 @@ import {
   createCardElement,
 } from './ui/cards-svg.js';
 import { GuideController, renderCardTracker } from './ui/guide.js';
-import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js';
+import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227f';
 
 const STORAGE_KEY = 'mighty_prefs_v1';
 const SESSION_KEY = 'mighty_session_v1';
@@ -124,6 +124,7 @@ class MightyApp {
     this.pendingJokerCard = null;
     this.pendingJokerCallCard = null;
     this.coachHighlightCards = new Set();
+    this.armedCard = null;
     this.coachTurnKey = '';
     this.coachPending = false;
     this.coachRequestId = 0;
@@ -161,6 +162,7 @@ class MightyApp {
       fourColor: false,
       showBadges: true,
       showHints: true,
+      twoTapPlay: 'auto',
       crtOn: false,
       bgmOn: true,
       soundOn: true,
@@ -396,6 +398,27 @@ class MightyApp {
       this.savePrefs();
       this.render();
     });
+    document.getElementById('chk-two-tap').addEventListener('change', (e) => {
+      this.prefs.twoTapPlay = e.target.checked;
+      this.armedCard = null;
+      this.savePrefs();
+      this.render();
+    });
+    document.getElementById('btn-confirm-play').addEventListener('click', () => {
+      if (this.armedCard !== null) this.handleHumanCardClick(this.armedCard);
+    });
+    document.getElementById('btn-cancel-play').addEventListener('click', () => {
+      this.armedCard = null;
+      this.renderPlayerHand();
+      this.renderHintStrip();
+    });
+    document.getElementById('table-stage').addEventListener('click', (e) => {
+      if (this.armedCard !== null && e.target.id === 'table-stage') {
+        this.armedCard = null;
+        this.renderPlayerHand();
+        this.renderHintStrip();
+      }
+    });
     document.getElementById('chk-crt').addEventListener('change', (e) => {
       this.prefs.crtOn = e.target.checked;
       this.tableGL.setCrt(this.prefs.crtOn);
@@ -551,6 +574,7 @@ class MightyApp {
     document.getElementById('s-badges-lbl').textContent = t(L, 'settingBadges');
     document.getElementById('s-coach-lbl').textContent = t(L, 'settingCoach');
     document.getElementById('s-hints-lbl').textContent = t(L, 'settingHintStrip');
+    document.getElementById('s-two-tap-lbl').textContent = t(L, 'settingTwoTap');
     document.getElementById('s-crt-lbl').textContent = t(L, 'settingCrt');
     document.getElementById('s-bgm-lbl').textContent = t(L, 'settingBgm');
     document.getElementById('s-sound-lbl').textContent = t(L, 'settingSound');
@@ -574,6 +598,7 @@ class MightyApp {
     document.getElementById('chk-badges').checked = this.prefs.showBadges;
     document.getElementById('chk-coach').checked = !!this.prefs.coachOn;
     document.getElementById('chk-hints').checked = this.prefs.showHints;
+    document.getElementById('chk-two-tap').checked = this.isTwoTapActive();
 
     const coachBtn = document.getElementById('btn-coach');
     const coachPill = document.getElementById('coach-state-pill');
@@ -768,6 +793,7 @@ class MightyApp {
 
   ingestResponse(resp) {
     this.state = resp.state;
+    this.armedCard = null;
     this.legal = resp.legal || { legalCards: [], reasons: {} };
     this.progress = resp.progress || { rulingPublic: 0, oppositionPublic: 0, kittyPoints: 0, capturedByPlayer: [0, 0, 0, 0, 0] };
     this.dealMissEligible = !!resp.dealMissEligible;
@@ -936,6 +962,15 @@ class MightyApp {
     this.advanceBotsIfNeeded();
   }
 
+  isTwoTapActive() {
+    if (this.prefs.twoTapPlay === true) return true;
+    if (this.prefs.twoTapPlay === false) return false;
+    return (
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth <= 640)
+    );
+  }
+
   handleHumanCardClick(card) {
     if (!this.state || this.botBusy || this.trickFreeze || this.redealPending) return;
 
@@ -947,11 +982,23 @@ class MightyApp {
     if (this.state.phase !== 'playing' || this.state.currentPlayer !== 0) return;
 
     if (!this.legal.legalCards.includes(card)) {
+      this.armedCard = null;
       const reasonCode = this.legal.reasons[card];
       if (reasonCode) {
         this.showBanner(t(this.prefs.lang, `reason_${reasonCode}`), 'crimson', 1900);
       }
       return;
+    }
+
+    if (this.isTwoTapActive()) {
+      if (this.armedCard !== card) {
+        this.armedCard = card;
+        sound.cardHover();
+        this.renderPlayerHand();
+        this.renderHintStrip();
+        return;
+      }
+      this.armedCard = null;
     }
 
     const isLeader = (this.state.currentTrick || []).length === 0;
@@ -980,6 +1027,7 @@ class MightyApp {
   }
 
   async executePlayMove(player, move, { deferBotAdvance = false } = {}) {
+    this.armedCard = null;
     this.pendingJokerCard = null;
     this.pendingJokerCallCard = null;
     if (player === 0) this.hideCoach();
@@ -2194,6 +2242,11 @@ class MightyApp {
         illegalTooltip,
       });
 
+      if (myTurnToPlay && card === this.armedCard) {
+        el.classList.add('card-armed');
+        el.setAttribute('aria-pressed', 'true');
+      }
+
       // Balatro-style curved arc fan + asynchronous living breathing stagger
       const mid = (hand.length - 1) / 2;
       const offset = idx - mid;
@@ -2213,14 +2266,33 @@ class MightyApp {
 
   renderHintStrip() {
     const strip = document.getElementById('hint-strip');
-    if (!this.prefs.showHints || !this.state) {
+    const textEl = document.getElementById('hint-strip-text');
+    const confirmBar = document.getElementById('play-confirm-bar');
+    const s = this.state;
+    const L = this.prefs.lang;
+
+    const myTurnPlay = s && s.phase === 'playing' && s.currentPlayer === 0 && !this.botBusy && !this.trickFreeze;
+    if (myTurnPlay && this.armedCard !== null && this.legal.legalCards.includes(this.armedCard)) {
+      strip.classList.remove('hidden');
+      strip.classList.add('is-confirming');
+      textEl.classList.add('hidden');
+      confirmBar.classList.remove('hidden');
+      document.getElementById('btn-confirm-play').textContent = t(L, 'btnPlayConfirm', {
+        card: formatCardText(this.armedCard, L),
+      });
+      return;
+    }
+
+    strip.classList.remove('is-confirming');
+    confirmBar.classList.add('hidden');
+    textEl.classList.remove('hidden');
+
+    if (!this.prefs.showHints || !s) {
       strip.classList.add('hidden');
       return;
     }
     strip.classList.remove('hidden');
 
-    const s = this.state;
-    const L = this.prefs.lang;
     let msg = '';
 
     if (this.trickFreeze) {
