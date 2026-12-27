@@ -13,8 +13,8 @@ import {
   getJokerCallCard,
   isPointCard,
   createCardElement,
-} from './cards-svg.js?v=20261227n';
-import { SUIT_NAMES, t } from '../i18n.js?v=20261227n';
+} from './cards-svg.js?v=20261227o';
+import { SUIT_NAMES, t } from '../i18n.js?v=20261227o';
 
 const GUIDE_TABS = {
   en: [
@@ -211,7 +211,7 @@ export class GuideController {
           <h4>${isKo ? '조커콜 규칙' : 'Joker Call'}</h4>
           <p>${
             isKo
-              ? '2~9턴에 조커콜 카드(기본 ♣3, 클로버 기루다 시 ♠3)로 <strong>선공</strong>하며 발동하면, 조커 보유자는 <strong>힘이 0인 조커를 반드시 내야 합니다.</strong> 단, 마이티가 있다면 마이티로 피할 수 있습니다.'
+              ? '2~9트릭에 조커콜 카드(기본 ♣3, 클로버 기루다 시 ♠3)로 <strong>선공</strong>하며 발동하면, 조커 보유자는 <strong>힘이 0인 조커를 반드시 내야 합니다.</strong> 단, 마이티가 있다면 마이티로 피할 수 있습니다.'
               : 'Lead the Joker Call card (♣3 normally, or ♠3 in Clubs) on <strong>Tricks 2–9</strong> and activate it to force out the Joker with <strong>0 power</strong>. Only Mighty can bypass this call.'
           }</p>
         </div>
@@ -219,7 +219,7 @@ export class GuideController {
           <h4>${isKo ? '조커와 초구, 막구 규칙' : 'Joker, First Trick & Last Trick'}</h4>
           <p>${
             isKo
-              ? '조커는 무늬를 무시하고 낼 수 있고, 선공할 때 원하는 무늬를 지정합니다. 단 <strong>1턴(초구)과 10턴(막구)에는 힘이 0</strong>입니다. 주공은 1턴에 기루다로 선공할 수 없습니다.'
+              ? '조커는 무늬를 무시하고 낼 수 있고, 선공할 때 원하는 무늬를 지정합니다. 단 <strong>1트릭(초구)과 10트릭(막구)에는 힘이 0</strong>입니다. 주공은 1트릭에 기루다로 선공할 수 없습니다.'
               : 'The Joker ignores follow-suit rules and chooses the led suit when led. However, it has <strong>0 power on Tricks 1 and 10</strong>, and Declarer cannot lead Giruda on Trick 1.'
           }</p>
         </div>
@@ -262,7 +262,7 @@ export class GuideController {
       {
         rank: '#2',
         card: JOKER_ID,
-        title: isKo ? '조커 (2~9턴 최강)' : 'Joker (Tricks 2–9)',
+        title: isKo ? '조커 (2~9트릭 최강)' : 'Joker (Tricks 2–9)',
         desc: isKo ? '마이티 제외 승리 (초·막구·콜 제외)' : 'Beats all except Mighty (Tricks 2–9)',
       },
     ];
@@ -290,7 +290,7 @@ export class GuideController {
             ? '♣ 기루다 → ♠3으로 변경!'
             : '♣ Giruda → shifts to ♠3!'
           : isKo
-          ? '2~9턴 선공 시 조커 사냥'
+          ? '2~9트릭 선공 시 조커 저격'
           : 'Hunts Joker when led on Tricks 2–9',
     });
 
@@ -328,7 +328,7 @@ export class GuideController {
           <li><strong>주공 경매:</strong> 기루다 최소 13점, 노기루다 최소 12점부터 경쟁합니다. 서열은 <code>12 NT &lt; 13 무늬 &lt; 13 NT &lt; 14 무늬 …</code> 순이며, 한 번 패스하면 경매에서 빠집니다.</li>
           <li><strong>바닥패 교환과 기루다 변경:</strong> 주공이 바닥패 3장을 흡수한 뒤 3장을 비공개로 버립니다. <strong>버린 점수 카드도 여당 점수로 들어갑니다.</strong> 다른 무늬로 기루다를 바꾸면 공약이 +2(노기루다는 +1) 올라갑니다.</li>
           <li><strong>프렌드 지목:</strong> 주공이 특정 카드(보통 마이티, 조커, 기루다 A), 초구 프렌드, 또는 노프렌드(1 대 4, ×2)를 선언합니다.</li>
-          <li><strong>10턴 플레이와 정산:</strong> 주공이 초구(기루다 선공 불가)를 내며 시작합니다. 매 턴 승자가 다음 선공을 잡고, 10턴 후 제로섬으로 점수를 정산합니다.</li>
+          <li><strong>10트릭 플레이와 정산:</strong> 주공이 초구(기루다 선공 불가)를 내며 시작합니다. 매 트릭 승자가 다음 선공을 잡고, 10트릭 후 제로섬으로 점수를 정산합니다.</li>
         </ol>
         <h3>제로섬 점수 공식</h3>
         <div class="guide-grid-2">
@@ -376,23 +376,23 @@ export class GuideController {
         <div class="tactics-list">
           <div class="tactic-card">
             <h4>1. 바닥패에 약한 10, J, Q를 묻고 무늬를 비우세요</h4>
-            <p>바닥에 버린 점수 카드도 주공 점수로 들어갑니다. 사이드 무늬의 10, J, Q를 버리면 점수를 안전하게 확보하면서 그 무늬를 비워 기루다로 간할 수 있습니다.</p>
+            <p>바닥에 버린 점수 카드도 주공 점수로 들어갑니다. 보조 무늬의 10, J, Q를 버리면 점수를 안전하게 확보하면서 그 무늬를 비워 기루다로 커트할 수 있습니다.</p>
           </div>
           <div class="tactic-card">
-            <h4>2. 주공은 2턴부터 기루다를 뽑으세요</h4>
-            <p>초구 제한이 풀리는 2턴부터 높은 기루다(A, K)로 선공해 야당 기루다를 소진시키세요. 야당 기루다가 사라지면 사이드 에이스와 킹이 안전하게 통과합니다.</p>
+            <h4>2. 주공은 2트릭부터 기루다를 뽑으세요</h4>
+            <p>초구 제한이 풀리는 2트릭부터 높은 기루다(A, K)로 선공해 야당 기루다를 소진시키세요. 야당 기루다가 사라지면 다른 무늬 A와 K가 안전하게 통과합니다.</p>
           </div>
           <div class="tactic-card">
-            <h4>3. 아군이 이기는 턴에는 점수를 몰아주세요</h4>
-            <p>아군이 마이티나 조커, 최상위 카드로 턴을 확보했다면 지켜내기 어려운 10, J, Q를 과감히 넘겨주세요. 상대가 이기는 턴에는 2~9만 버립니다.</p>
+            <h4>3. 아군이 이기는 트릭에는 점수를 몰아주세요</h4>
+            <p>아군이 마이티나 조커, 최상위 카드로 트릭을 확보했다면 지켜내기 어려운 10, J, Q를 과감히 넘겨주세요. 상대가 이기는 트릭에는 2~9만 버립니다.</p>
           </div>
           <div class="tactic-card">
-            <h4>4. 조커는 중반(3~8턴)에 쓰고, 조커콜은 초반에 노리세요</h4>
-            <p>조커를 막구(10턴)까지 아끼면 힘이 0이 됩니다. 야당이 조커콜(♣3 또는 ♠3)을 잡았다면 2~5턴 선공 기회에 바로 발동해 조커를 저격하세요.</p>
+            <h4>4. 조커는 중반(3~8트릭)에 쓰고, 조커콜은 초반에 노리세요</h4>
+            <p>조커를 막구(10트릭)까지 아끼면 힘이 0이 됩니다. 야당이 조커콜(♣3 또는 ♠3)을 잡았다면 2~5트릭 선공 기회에 바로 발동해 조커를 저격하세요.</p>
           </div>
           <div class="tactic-card">
             <h4>5. 숨은 프렌드의 공개 타이밍</h4>
-            <p>점수 없는 턴에 일찍 정체를 드러내기보다, 주공이 이기는 턴에 슬쩍 점수를 얹다가 3~4점이 걸린 승부처에 마이티나 프렌드 카드를 터뜨리세요.</p>
+            <p>점수 없는 트릭에 일찍 정체를 드러내기보다, 주공이 이기는 트릭에 슬쩍 점수를 얹다가 3~4점이 걸린 승부처에 마이티나 프렌드 카드를 터뜨리세요.</p>
           </div>
         </div>
       `
@@ -435,9 +435,9 @@ export class GuideController {
       ['Opposition', '야당', isKo ? '나머지 3명의 수비 팀' : 'The 3 defending players'],
       ['Kitty', '바닥패', isKo ? '중앙 3장, 주공이 흡수 후 3장 버림 (점수 포함)' : '3 center cards exchanged by Declarer (buried pts count)'],
       ['Mighty', '마이티', isKo ? '절대 최강 카드 (기본 ♠A, ♠ 기루다 시 ♦A)' : 'Supreme card (♠A normally, ♦A when ♠ is Giruda)'],
-      ['Joker Call', '조커콜', isKo ? '2~9턴 선공 시 조커 강제 소환·무력화 (♣3 / ♠3)' : 'Forces out Joker with 0 power when led Tricks 2–9 (♣3 / ♠3)'],
-      ['First Trick', '초구', isKo ? '1턴. 주공 기루다 선공 불가, 조커 힘 없음' : 'Trick 1: no Giruda lead for Declarer; Joker has 0 power'],
-      ['Ruff', '간', isKo ? '선공 무늬가 없을 때 기루다로 턴을 이기는 기술' : 'Playing Giruda when void in the led suit'],
+      ['Joker Call', '조커콜', isKo ? '2~9트릭 선공 시 조커 강제 소환·무력화 (♣3 / ♠3)' : 'Forces out Joker with 0 power when led Tricks 2–9 (♣3 / ♠3)'],
+      ['First Trick', '초구', isKo ? '1트릭. 주공 기루다 선공 불가, 조커 힘 없음' : 'Trick 1: no Giruda lead for Declarer; Joker has 0 power'],
+      ['Ruff', '커트 (간)', isKo ? '선공 무늬가 없을 때 기루다로 트릭을 따는 수' : 'Playing Giruda when void in the led suit'],
       ['Run / Back-Run', '런 / 백런', isKo ? '여당 20점 완승(×2) / 여당 9점 이하 패배(×2)' : '20-pt sweep by Ruling (×2) / ≤9 pts held by Opp (×2)'],
       ['Deal Miss', '딜 미스', isKo ? '조커 없고 ♠A 제외 점수패 1장 이하일 때 재분배' : 'Redeal when holding no Joker and ≤1 non-♠A point card'],
     ];

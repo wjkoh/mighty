@@ -210,12 +210,12 @@ export function createCardElement(card, opts = {}) {
     } else if (isJoker) {
       const powerless = trickNumber === 1 || trickNumber === 10;
       badgeHtml = powerless
-        ? `<span class="card-badge badge-muted">${lang === 'ko' ? '힘없음' : '0 PWR'}</span>`
+        ? `<span class="card-badge badge-muted">${lang === 'ko' ? '힘 0' : '0 PWR'}</span>`
         : `<span class="card-badge badge-joker">${lang === 'ko' ? '조커' : 'JOKER'}</span>`;
     } else if (isJokerCall) {
       badgeHtml = `<span class="card-badge badge-call">${lang === 'ko' ? '조커콜' : 'J-CALL'}</span>`;
     } else if (isTrump) {
-      badgeHtml = `<span class="card-badge badge-trump">${lang === 'ko' ? '기루' : 'TRUMP'}</span>`;
+      badgeHtml = `<span class="card-badge badge-trump">${lang === 'ko' ? '기루다' : 'TRUMP'}</span>`;
     }
   }
 
