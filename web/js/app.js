@@ -1,8 +1,8 @@
 // Mighty (마이티) — Main Game Controller (Go WASM Worker + WebGL2 + SVG Cards + Bilingual Guide)
 
 import { TableGL } from './webgl/table-gl.js';
-import { sound } from './audio/sound.js';
-import { bgm } from './audio/bgm.js';
+import { sound } from './audio/sound.js?v=20261227e';
+import { bgm } from './audio/bgm.js?v=20261227e';
 import {
   SUIT_SPADES,
   SUIT_DIAMONDS,
@@ -282,12 +282,15 @@ class MightyApp {
       this.tableGL.setPointer(e.clientX / Math.max(window.innerWidth, 1), e.clientY / Math.max(window.innerHeight, 1));
     });
 
-    // Unlock Web Audio Public Domain BGM smoothly on first user interaction
+    // Unlock shared Web Audio (SFX + Public Domain BGM) on trusted iOS Safari gestures (touchend / click)
     const unlockAudio = () => {
+      sound.unlock(true);
       if (this.prefs.bgmOn) bgm.unlock();
     };
-    window.addEventListener('pointerdown', unlockAudio, { passive: true });
-    window.addEventListener('keydown', unlockAudio, { passive: true });
+    window.addEventListener('touchend', unlockAudio, { capture: true, passive: true });
+    window.addEventListener('click', unlockAudio, { capture: true, passive: true });
+    window.addEventListener('pointerdown', unlockAudio, { capture: true, passive: true });
+    window.addEventListener('keydown', unlockAudio, { capture: true, passive: true });
 
     // Top HUD controls
     document.getElementById('btn-brand').addEventListener('click', () => this.openModal('welcome-modal'));
@@ -313,6 +316,10 @@ class MightyApp {
     document.getElementById('btn-mute').addEventListener('click', () => {
       this.prefs.soundOn = !this.prefs.soundOn;
       sound.setMuted(!this.prefs.soundOn);
+      if (this.prefs.soundOn) {
+        sound.unlock(true);
+        sound.bidClick();
+      }
       this.savePrefs();
       this.applyPrefsToUI();
     });
@@ -832,7 +839,8 @@ class MightyApp {
     }
 
     if (action.type === 'bid') {
-      this.seatBubbles[actor] = `${action.amount} ${SUIT_SYMBOLS[action.suit]}`;
+      const suitIdx = action.suit ?? 0;
+      this.seatBubbles[actor] = `${action.amount} ${SUIT_SYMBOLS[suitIdx] || 'NT'}`;
     } else if (action.type === 'pass') {
       this.seatBubbles[actor] = t(L, 'rolePassed');
     }
@@ -1402,19 +1410,26 @@ class MightyApp {
     card.innerHTML = `
       <div class="result-hero ${humanDelta >= 0 ? 'won' : 'lost'}">
         <h2>${res.rulingWon ? t(L, 'resultRulingWon') : t(L, 'resultOppWon')}</h2>
-        <p class="result-sub">${t(L, 'resultPointsSummary', {
-          ruling: res.rulingPoints,
-          contract: res.contract,
-          opp: res.oppositionPoints,
-        })}</p>
-        <div class="result-breakdown">${t(L, breakdownKey, {
+        <div class="result-score-grid">
+          <div class="result-score-tile is-ruling ${res.rulingWon ? 'is-winner' : ''}">
+            <span class="rst-label">${t(L, 'rulingTeam')}</span>
+            <strong class="rst-num">${res.rulingPoints}</strong>
+            <span class="rst-sub">/ ${res.contract}</span>
+          </div>
+          <div class="result-score-tile is-opp ${!res.rulingWon ? 'is-winner' : ''}">
+            <span class="rst-label">${t(L, 'oppTeam')}</span>
+            <strong class="rst-num">${res.oppositionPoints}</strong>
+            <span class="rst-sub">/ 20</span>
+          </div>
+        </div>
+        ${tagsHtml ? `<div class="result-tags">${tagsHtml}</div>` : ''}
+        <div class="result-breakdown result-desktop-only">${t(L, breakdownKey, {
           d: res.declarerTrickPts,
           f: res.friendTrickPts,
           k: res.kittyPts,
           total: res.rulingPoints,
         })}</div>
-        ${tagsHtml ? `<div class="result-tags">${tagsHtml}</div>` : ''}
-        <div class="result-breakdown">${t(L, 'resultFormula', {
+        <div class="result-breakdown result-desktop-only">${t(L, 'resultFormula', {
           base: res.baseUnit,
           mult: res.multiplier,
           unit: res.unitScore,
@@ -1441,7 +1456,7 @@ class MightyApp {
 
       ${this.buildAiAdaptCardHtml(L)}
 
-      <div class="panel-actions" style="justify-content:center">
+      <div class="panel-actions result-actions">
         <button type="button" id="btn-next-round" class="btn btn-gold">${
           this.tutorialMode ? t(L, 'btnQuickPlay') : t(L, 'btnNextRound')
         }</button>
