@@ -586,12 +586,12 @@ async function runSuite() {
           return {
             transform: getComputedStyle(el).transform,
             handLen: window.__mightyApp.state.hands[0].length,
-            armed: window.__mightyApp.armedCard,
+            staged: window.__mightyApp.stagedCard,
           };
         })()`);
         assert(illCheck.transform === 'none', `Grayed-out illegal card tilted on touch! transform=${illCheck.transform}`);
         assert(illCheck.handLen === st.handLen, 'Touching illegal card must not play it');
-        assert(illCheck.armed === null, 'Touching illegal card must not arm it');
+        assert(illCheck.staged === null, 'Touching illegal card must not stage it');
         await cdp.shot('mighty-mobile-illegal-untilt-664');
         testedIllegalTouch = true;
       }
@@ -603,28 +603,47 @@ async function runSuite() {
         const touchAction = await cdp.eval(`getComputedStyle(document.querySelector('#player-hand .playing-card')).touchAction`);
         assert(touchAction.includes('manipulation'), `Expected touch-action: manipulation on cards, got: ${touchAction}`);
         await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
-        const armed1 = await cdp.eval(`({ handLen: window.__mightyApp.state.hands[0].length, armed: window.__mightyApp.armedCard, bar: !document.getElementById('play-confirm-bar').classList.contains('hidden') })`);
-        assert(armed1.handLen === st.handLen && armed1.armed !== null && armed1.bar, `Tap 1 must arm card: ${JSON.stringify(armed1)}`);
-        await cdp.shot('mighty-mobile-armed-cardA');
+        const staged1 = await cdp.eval(`({
+          handLen: window.__mightyApp.state.hands[0].length,
+          staged: window.__mightyApp.stagedCard,
+          slotStaged: !!document.querySelector('#trick-slots .slot-0.is-staged .playing-card.card-staged'),
+          hasTag: !!document.querySelector('#trick-slots .slot-0 .stage-play-tag'),
+          hasGhost: !!document.querySelector('#player-hand .playing-card.card-staged-ghost'),
+        })`);
+        assert(staged1.handLen === st.handLen && staged1.staged !== null && staged1.slotStaged && staged1.hasTag && staged1.hasGhost, `Tap 1 must stage card in slot-0: ${JSON.stringify(staged1)}`);
+        await cdp.shot('mighty-mobile-staged-cardA');
 
-        // Switch selection to another legal card, then cancel, then 2-tap submit
-        await cdp.touchTap('#player-hand .playing-card:not(.card-illegal):not(.card-armed)');
-        const armed2 = await cdp.eval(`({ handLen: window.__mightyApp.state.hands[0].length, armed: window.__mightyApp.armedCard })`);
-        assert(armed2.handLen === st.handLen && armed2.armed !== armed1.armed, 'Switching selection must update armedCard without playing');
-        await cdp.touchTap('#btn-cancel-play');
-        assert(await cdp.eval(`window.__mightyApp.armedCard === null`), 'Cancel must disarm');
+        // Regression: HUD toggles (AI Coach, Cards tracker, Language) keep staged card intact
+        await cdp.touchTap('#btn-coach');
+        await cdp.touchTap('#btn-coach');
+        await cdp.touchTap('#btn-tracker');
+        await cdp.touchTap('#btn-tracker');
+        await cdp.touchTap('#btn-lang');
+        const stagedKo = await cdp.eval(`({
+          staged: window.__mightyApp.stagedCard,
+          tag: document.querySelector('#trick-slots .slot-0 .stage-play-tag')?.textContent?.trim(),
+        })`);
+        assert(stagedKo.staged === staged1.staged && stagedKo.tag === '탭해서 내기', `HUD toggles corrupted Mighty staged card: ${JSON.stringify(stagedKo)}`);
+        await cdp.touchTap('#btn-lang');
+
+        // Switch selection to another legal card, return via ghost slot, then stage & tap front card to submit
+        await cdp.touchTap('#player-hand .playing-card:not(.card-illegal):not(.card-staged-ghost)');
+        const staged2 = await cdp.eval(`({ handLen: window.__mightyApp.state.hands[0].length, staged: window.__mightyApp.stagedCard })`);
+        assert(staged2.handLen === st.handLen && staged2.staged !== staged1.staged, 'Switching selection must swap stagedCard without playing');
+        await cdp.touchTap('#player-hand .playing-card.card-staged-ghost');
+        assert(await cdp.eval(`window.__mightyApp.stagedCard === null && !document.querySelector('#trick-slots .slot-0.is-staged')`), 'Ghost return slot must return card to hand');
 
         await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
-        await cdp.touchTap('#player-hand .playing-card.card-armed');
+        await cdp.touchTap('#trick-slots .slot-0 .playing-card.card-staged');
         testedTwoTapSwitch = true;
       } else if (!testedPlayBtn) {
         await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
-        await cdp.waitFor(`!document.getElementById('play-confirm-bar').classList.contains('hidden')`, 'confirm bar');
-        await cdp.touchTap('#btn-confirm-play');
+        await cdp.waitFor(`!!document.querySelector('#trick-slots .slot-0 .stage-play-tag')`, 'staged play tag');
+        await cdp.touchTap('#trick-slots .slot-0 .stage-play-tag');
         testedPlayBtn = true;
       } else {
         await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
-        await cdp.touchTap('#player-hand .playing-card.card-armed');
+        await cdp.touchTap('#trick-slots .slot-0 .playing-card.card-staged');
       }
 
       await sleep(110);
@@ -678,7 +697,7 @@ async function runSuite() {
     await cdp.waitFor(`window.__mightyApp.state?.currentPlayer === 0 && !window.__mightyApp.botBusy`, 'Round 2 Seat 0 turn');
     const r2LegalLen = await cdp.eval(`window.__mightyApp.legal.legalCards.length`);
     await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
-    if (r2LegalLen > 1) await cdp.touchTap('#player-hand .playing-card.card-armed');
+    if (r2LegalLen > 1) await cdp.touchTap('#trick-slots .slot-0 .playing-card.card-staged');
     await sleep(110);
     if (await cdp.eval(`!document.getElementById('phase-panel').classList.contains('hidden')`)) {
       const btnSel = await cdp.eval(`document.querySelector('#phase-panel button[data-joker-suit]') ? '#phase-panel button[data-joker-suit]' : '#phase-panel #btn-jc-no'`);
