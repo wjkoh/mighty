@@ -1,8 +1,8 @@
 // Mighty (마이티) — Main Game Controller (Go WASM Worker + WebGL2 + SVG Cards + Bilingual Guide)
 
-import { TableGL } from './webgl/table-gl.js';
-import { sound } from './audio/sound.js?v=20261227f';
-import { bgm } from './audio/bgm.js?v=20261227f';
+import { TableGL } from './webgl/table-gl.js?v=20261227k';
+import { sound } from './audio/sound.js?v=20261227k';
+import { bgm } from './audio/bgm.js?v=20261227k';
 import {
   SUIT_SPADES,
   SUIT_DIAMONDS,
@@ -18,9 +18,9 @@ import {
   getJokerCallCard,
   formatCardText,
   createCardElement,
-} from './ui/cards-svg.js?v=20261227h';
-import { GuideController, renderCardTracker } from './ui/guide.js';
-import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227i';
+} from './ui/cards-svg.js?v=20261227k';
+import { GuideController, renderCardTracker } from './ui/guide.js?v=20261227k';
+import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227k';
 
 const STORAGE_KEY = 'mighty_prefs_v1';
 const SESSION_KEY = 'mighty_session_v1';
@@ -48,13 +48,23 @@ const PACE_MS = {
 // ==================== WASM WORKER RPC CLIENT ====================
 class WasmEngineClient {
   constructor() {
-    this.worker = new Worker('./js/wasm-worker.js');
+    this.worker = new Worker('./js/wasm-worker.js?v=20261227k');
     this.nextId = 1;
     this.pending = new Map();
+    this.fatalError = null;
     this.readyPromise = new Promise((resolve, reject) => {
       this._resolveReady = resolve;
       this._rejectReady = reject;
     });
+
+    const failAll = (err) => {
+      this.fatalError = err;
+      this._rejectReady(err);
+      for (const [, entry] of this.pending) {
+        entry.reject(err);
+      }
+      this.pending.clear();
+    };
 
     this.worker.onmessage = (e) => {
       const msg = e.data;
@@ -63,7 +73,7 @@ class WasmEngineClient {
         return;
       }
       if (msg.type === 'fatal') {
-        this._rejectReady(new Error(msg.error || 'WASM fatal error'));
+        failAll(new Error(msg.error || 'WASM fatal error'));
         return;
       }
       const entry = this.pending.get(msg.id);
@@ -73,7 +83,10 @@ class WasmEngineClient {
       }
     };
     this.worker.onerror = (err) => {
-      this._rejectReady(new Error(err.message || 'Worker error'));
+      failAll(new Error(err.message || 'Worker error'));
+    };
+    this.worker.onmessageerror = () => {
+      failAll(new Error('Worker message deserialization error'));
     };
   }
 
@@ -82,6 +95,7 @@ class WasmEngineClient {
   }
 
   async call(req) {
+    if (this.fatalError) throw this.fatalError;
     const id = this.nextId++;
     const msg = await new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
@@ -108,7 +122,9 @@ class MightyApp {
 
     this.tutorialMode = false;
     this.botBusy = false;
+    this.actionBusy = false;
     this.redealPending = false;
+    this.roundCommitted = false;
     this.trickFreeze = null; // Frozen completed trick snapshot while animating sweep
     this.freezeDisplayState = null;
     this.freezeDisplayProgress = null;
@@ -129,8 +145,10 @@ class MightyApp {
     this.coachPending = false;
     this.coachRequestId = 0;
     this.seatBubbles = ['', '', '', '', ''];
+    this.bubbleTimers = [0, 0, 0, 0, 0];
     this.bannerTimer = 0;
     this.lastAiAdaptation = null;
+    this.renderedTrickCards = new Map();
 
     this.guide = new GuideController(
       document.getElementById('guide-modal'),
@@ -197,6 +215,7 @@ class MightyApp {
           v: 1,
           state: this.state,
           tutorialMode: !!this.tutorialMode,
+          roundCommitted: !!this.roundCommitted,
           lastAiAdaptation: this.lastAiAdaptation,
           savedAt: Date.now(),
         })
@@ -249,10 +268,14 @@ class MightyApp {
         try {
           const resp = await this.engine.call({ op: 'analyzeHuman', state: saved.state });
           this.tutorialMode = !!saved.tutorialMode;
+          this.roundCommitted = !!saved.roundCommitted;
           this.lastAiAdaptation = saved.lastAiAdaptation || null;
           this.ingestResponse({ ...resp, state: saved.state });
           this.initBidDefaults();
           this.kittyGiruda = this.state.giruda >= 0 ? this.state.giruda : SUIT_SPADES;
+          if (this.state.phase === 'round_end' && !this.roundCommitted) {
+            this.commitRoundEndStats();
+          }
           this.render();
           if (this.state.phase === 'round_end') {
             this.renderResultModal();
@@ -350,10 +373,15 @@ class MightyApp {
       this.prefs.hasVisited = true;
       this.savePrefs();
       this.closeModal('welcome-modal');
+      const wasTutorial = this.tutorialMode;
       this.tutorialMode = false;
       this.updateTutorialBanner();
-      this.advanceBotsIfNeeded();
-      this.maybeAutoCoach();
+      if (wasTutorial || !this.state || this.state.phase === 'round_end') {
+        this.startNewRound();
+      } else {
+        this.advanceBotsIfNeeded();
+        this.maybeAutoCoach();
+      }
     });
     document.getElementById('btn-start-guide').addEventListener('click', () => {
       this.prefs.hasVisited = true;
@@ -413,7 +441,7 @@ class MightyApp {
       this.renderHintStrip();
     });
     document.getElementById('table-stage').addEventListener('click', (e) => {
-      if (this.armedCard !== null && e.target.id === 'table-stage') {
+      if (this.armedCard !== null && (e.target.id === 'table-stage' || e.target.id === 'center-arena')) {
         this.armedCard = null;
         this.renderPlayerHand();
         this.renderHintStrip();
@@ -478,6 +506,22 @@ class MightyApp {
       if (e.key === 'Escape') {
         this.guide.close();
         this.closeModal('settings-modal');
+        if (this.prefs.hasVisited) this.closeModal('welcome-modal');
+        const tracker = document.getElementById('tracker-drawer');
+        if (tracker && !tracker.classList.contains('hidden')) {
+          tracker.classList.add('hidden');
+          document.getElementById('btn-tracker')?.classList.remove('active');
+        }
+        if (this.pendingJokerCard !== null || this.pendingJokerCallCard !== null) {
+          this.pendingJokerCard = null;
+          this.pendingJokerCallCard = null;
+          this.renderPhasePanel();
+        }
+        if (this.armedCard !== null) {
+          this.armedCard = null;
+          this.renderPlayerHand();
+          this.renderHintStrip();
+        }
       }
     });
   }
@@ -688,6 +732,8 @@ class MightyApp {
   }
 
   hideCoach() {
+    this.coachRequestId++;
+    this.coachPending = false;
     document.getElementById('coach-popover').classList.add('hidden');
     this.coachHighlightCards.clear();
     this.coachTurnKey = '';
@@ -730,10 +776,14 @@ class MightyApp {
     this.coachRequestId++;
     this.coachPending = false;
     this.botBusy = false;
+    this.actionBusy = false;
     this.redealPending = false;
+    this.roundCommitted = false;
     this.trickFreeze = null;
     this.freezeDisplayState = null;
     this.freezeDisplayProgress = null;
+    this.bubbleTimers.forEach((id) => clearTimeout(id));
+    this.bubbleTimers = [0, 0, 0, 0, 0];
     this.seatBubbles = ['', '', '', '', ''];
     const slots = document.getElementById('trick-slots');
     if (slots) slots.className = 'trick-slots';
@@ -767,10 +817,14 @@ class MightyApp {
     this.coachPending = false;
     this.tutorialMode = true;
     this.botBusy = false;
+    this.actionBusy = false;
     this.redealPending = false;
+    this.roundCommitted = false;
     this.trickFreeze = null;
     this.freezeDisplayState = null;
     this.freezeDisplayProgress = null;
+    this.bubbleTimers.forEach((id) => clearTimeout(id));
+    this.bubbleTimers = [0, 0, 0, 0, 0];
     this.seatBubbles = ['', '', '', '', ''];
     const slots = document.getElementById('trick-slots');
     if (slots) slots.className = 'trick-slots';
@@ -830,16 +884,29 @@ class MightyApp {
 
   // ==================== HUMAN ACTIONS ====================
   async submitHumanBid(action) {
-    if (this.botBusy || this.redealPending || !this.state || this.state.phase !== 'bidding' || this.state.currentPlayer !== 0) return;
+    if (this.botBusy || this.actionBusy || this.redealPending || !this.state || this.state.phase !== 'bidding' || this.state.currentPlayer !== 0) return;
+    this.actionBusy = true;
+    const tok = this.runToken;
     this.hideCoach();
     sound.bidClick();
 
-    const resp = await this.engine.call({
-      op: 'applyBid',
-      state: this.state,
-      player: 0,
-      bid: action,
-    });
+    let resp;
+    try {
+      resp = await this.engine.call({
+        op: 'applyBid',
+        state: this.state,
+        player: 0,
+        bid: action,
+      });
+    } catch (err) {
+      if (tok === this.runToken) {
+        this.actionBusy = false;
+        this.showBanner(err.message || 'Bid error', 'crimson', 2200);
+      }
+      return;
+    }
+    if (tok === this.runToken) this.actionBusy = false;
+    if (tok !== this.runToken) return;
     await this.handleBidTransition(resp, 0, action);
   }
 
@@ -860,7 +927,11 @@ class MightyApp {
       await this.sleep(1600);
       if (tok !== this.runToken) return;
       this.redealPending = false;
-      await this.startNewRound();
+      if (this.tutorialMode) {
+        await this.startTutorial();
+      } else {
+        await this.startNewRound();
+      }
       return;
     }
 
@@ -913,15 +984,28 @@ class MightyApp {
   }
 
   async confirmHumanKitty() {
-    if (this.kittySelected.size !== 3 || !this.state || this.state.phase !== 'kitty') return;
+    if (this.actionBusy || this.kittySelected.size !== 3 || !this.state || this.state.phase !== 'kitty') return;
+    this.actionBusy = true;
+    const tok = this.runToken;
     this.hideCoach();
     const discards = [...this.kittySelected];
-    const resp = await this.engine.call({
-      op: 'applyKitty',
-      state: this.state,
-      discards,
-      newGiruda: this.kittyGiruda,
-    });
+    let resp;
+    try {
+      resp = await this.engine.call({
+        op: 'applyKitty',
+        state: this.state,
+        discards,
+        newGiruda: this.kittyGiruda,
+      });
+    } catch (err) {
+      if (tok === this.runToken) {
+        this.actionBusy = false;
+        this.showBanner(err.message || 'Kitty error', 'crimson', 2200);
+      }
+      return;
+    }
+    if (tok === this.runToken) this.actionBusy = false;
+    if (tok !== this.runToken) return;
     this.kittySelected.clear();
     this.kittyNewCards.clear();
     this.ingestResponse(resp);
@@ -949,13 +1033,26 @@ class MightyApp {
   }
 
   async confirmHumanFriend() {
-    if (!this.friendSelection || !this.state || this.state.phase !== 'friend') return;
+    if (this.actionBusy || !this.friendSelection || !this.state || this.state.phase !== 'friend') return;
+    this.actionBusy = true;
+    const tok = this.runToken;
     this.hideCoach();
-    const resp = await this.engine.call({
-      op: 'applyFriend',
-      state: this.state,
-      friend: this.friendSelection,
-    });
+    let resp;
+    try {
+      resp = await this.engine.call({
+        op: 'applyFriend',
+        state: this.state,
+        friend: this.friendSelection,
+      });
+    } catch (err) {
+      if (tok === this.runToken) {
+        this.actionBusy = false;
+        this.showBanner(err.message || 'Friend error', 'crimson', 2200);
+      }
+      return;
+    }
+    if (tok === this.runToken) this.actionBusy = false;
+    if (tok !== this.runToken) return;
     this.ingestResponse(resp);
     sound.friendReveal();
     this.render();
@@ -972,7 +1069,8 @@ class MightyApp {
   }
 
   handleHumanCardClick(card) {
-    if (!this.state || this.botBusy || this.trickFreeze || this.redealPending) return;
+    if (!this.state || this.botBusy || this.actionBusy || this.trickFreeze || this.redealPending) return;
+    if (this.pendingJokerCard !== null || this.pendingJokerCallCard !== null) return;
 
     if (this.state.phase === 'kitty' && this.state.declarer === 0) {
       this.toggleKittyCard(card);
@@ -982,7 +1080,11 @@ class MightyApp {
     if (this.state.phase !== 'playing' || this.state.currentPlayer !== 0) return;
 
     if (!this.legal.legalCards.includes(card)) {
-      this.armedCard = null;
+      if (this.armedCard !== null) {
+        this.armedCard = null;
+        this.renderPlayerHand();
+        this.renderHintStrip();
+      }
       const reasonCode = this.legal.reasons[card];
       if (reasonCode) {
         this.showBanner(t(this.prefs.lang, `reason_${reasonCode}`), 'crimson', 1900);
@@ -990,7 +1092,7 @@ class MightyApp {
       return;
     }
 
-    if (this.isTwoTapActive()) {
+    if (this.isTwoTapActive() && this.legal.legalCards.length > 1) {
       if (this.armedCard !== card) {
         this.armedCard = card;
         sound.cardHover();
@@ -1027,19 +1129,33 @@ class MightyApp {
   }
 
   async executePlayMove(player, move, { deferBotAdvance = false } = {}) {
+    if (player === 0) {
+      if (this.actionBusy) return;
+      this.actionBusy = true;
+      this.hideCoach();
+    }
     this.armedCard = null;
     this.pendingJokerCard = null;
     this.pendingJokerCallCard = null;
-    if (player === 0) this.hideCoach();
 
     const tok = this.runToken;
     const prevTrickLen = (this.state.currentTrick || []).length;
-    const resp = await this.engine.call({
-      op: 'applyPlay',
-      state: this.state,
-      player,
-      move,
-    });
+    let resp;
+    try {
+      resp = await this.engine.call({
+        op: 'applyPlay',
+        state: this.state,
+        player,
+        move,
+      });
+    } catch (err) {
+      if (tok === this.runToken) {
+        if (player === 0) this.actionBusy = false;
+        this.showBanner(err.message || 'Play error', 'crimson', 2200);
+      }
+      return;
+    }
+    if (player === 0 && tok === this.runToken) this.actionBusy = false;
     if (tok !== this.runToken) return;
 
     const nextState = resp.state;
@@ -1139,7 +1255,8 @@ class MightyApp {
           L === 'ko'
             ? `+${completed.points}점`
             : `+${completed.points} ${completed.points === 1 ? 'pt' : 'pts'}`;
-        setTimeout(() => {
+        clearTimeout(this.bubbleTimers[completed.winner]);
+        this.bubbleTimers[completed.winner] = setTimeout(() => {
           if (tok === this.runToken) {
             this.seatBubbles[completed.winner] = '';
             this.renderSeats();
@@ -1292,7 +1409,7 @@ class MightyApp {
       if (dec.phase === 'bidding' && dec.bid) {
         text = t(L, dec.bid.reasonKey, dec.bid.reasonParams || {});
         if (dec.bid.action.type === 'bid') {
-          this.bidSuit = dec.bid.action.suit;
+          this.bidSuit = dec.bid.action.suit ?? SUIT_SPADES;
           this.bidAmt = dec.bid.action.amount;
           this.renderPhasePanel();
         }
@@ -1309,7 +1426,11 @@ class MightyApp {
         this.friendSelection = { ...dec.friend.spec };
         this.renderPhasePanel();
       } else if (dec.phase === 'playing' && dec.play) {
-        text = t(L, dec.play.reasonKey, dec.play.reasonParams || {});
+        const playParams = { ...(dec.play.reasonParams || {}) };
+        if (playParams.card === undefined && dec.play.move.card >= 0) {
+          playParams.card = dec.play.move.card;
+        }
+        text = t(L, dec.play.reasonKey, playParams);
         if (dec.play.move.card >= 0) this.coachHighlightCards.add(dec.play.move.card);
         winPct = dec.play.winRatePct;
         this.renderPlayerHand();
@@ -1352,9 +1473,10 @@ class MightyApp {
   }
 
   // ==================== ROUND END SUMMARY ====================
-  handleRoundEnd() {
-    const res = this.state.result;
-    if (!res) return;
+  commitRoundEndStats() {
+    const res = this.state?.result;
+    if (!res || this.roundCommitted) return;
+    this.roundCommitted = true;
 
     const humanDelta = res.deltas[0];
     this.lastAiAdaptation = null;
@@ -1368,9 +1490,9 @@ class MightyApp {
         const won = humanDelta > 0;
         let rawDelta = 0;
         if (won) {
-          rawDelta = humanDelta >= 12 ? 10 : humanDelta >= 6 ? 8 : 6;
+          rawDelta = humanDelta >= 12 ? 4 : humanDelta >= 6 ? 3 : 2;
         } else {
-          rawDelta = humanDelta <= -10 ? -10 : humanDelta <= -5 ? -8 : -6;
+          rawDelta = humanDelta <= -10 ? -4 : humanDelta <= -5 ? -3 : -2;
         }
         const next = Math.max(0, Math.min(100, prev + rawDelta));
         this.prefs.aiLevel = next;
@@ -1398,6 +1520,14 @@ class MightyApp {
       this.savePrefs();
     }
     this.saveSession();
+  }
+
+  handleRoundEnd() {
+    const res = this.state.result;
+    if (!res) return;
+
+    this.commitRoundEndStats();
+    const humanDelta = res.deltas[0];
 
     if (humanDelta > 0) {
       sound.roundWin();
@@ -1694,9 +1824,9 @@ class MightyApp {
     const L = this.prefs.lang;
     let key = 'tutStepMidgame';
     if (this.state.phase === 'bidding') key = 'tutStepBid';
-    else if (this.state.phase === 'kitty') key = 'tutStepKitty';
-    else if (this.state.phase === 'friend') key = 'tutStepFriend';
-    else if (this.state.phase === 'playing' && this.state.trickNumber === 1) key = 'tutStepTrick1';
+    else if (this.state.phase === 'kitty' && this.state.declarer === 0) key = 'tutStepKitty';
+    else if (this.state.phase === 'friend' && this.state.declarer === 0) key = 'tutStepFriend';
+    else if (this.state.phase === 'playing' && this.state.trickNumber === 1 && this.state.declarer === 0) key = 'tutStepTrick1';
     else if (this.state.phase === 'round_end') key = 'tutStepComplete';
     document.getElementById('tut-message').textContent = t(L, key);
   }
@@ -1827,6 +1957,7 @@ class MightyApp {
 
     const activePlays = this.trickFreeze ? this.trickFreeze.plays : s.currentTrick || [];
     const showTrick = s.phase === 'playing' || !!this.trickFreeze;
+    const nextRendered = new Map();
     slots.classList.toggle('hidden', !showTrick);
 
     // Clear all 5 slots
@@ -1837,6 +1968,7 @@ class MightyApp {
     }
 
     if (!showTrick) {
+      this.renderedTrickCards = nextRendered;
       metaPill.classList.add('hidden');
       return;
     }
@@ -1854,7 +1986,10 @@ class MightyApp {
       metaPill.classList.add('hidden');
     }
 
-    if (activePlays.length === 0) return;
+    if (activePlays.length === 0) {
+      this.renderedTrickCards = nextRendered;
+      return;
+    }
 
     // Determine currently winning seat for subtle gold ring
     const trickNo = this.trickFreeze ? this.trickFreeze.trickNumber : s.trickNumber;
@@ -1873,6 +2008,10 @@ class MightyApp {
         lang: L,
         size: 'trick',
       });
+      if (this.renderedTrickCards.get(pl.player) !== pl.card) {
+        cardEl.classList.add('card-just-played');
+      }
+      nextRendered.set(pl.player, pl.card);
       slot.appendChild(cardEl);
       const tag = document.createElement('span');
       tag.className = 'trick-seat-tag';
@@ -1882,6 +2021,7 @@ class MightyApp {
         slot.classList.add('is-winning');
       }
     }
+    this.renderedTrickCards = nextRendered;
   }
 
   computePartialWinnerSeat(plays, giruda, trickNo, leadSuit, jokerCallActive) {
@@ -1920,11 +2060,12 @@ class MightyApp {
     // 1. Sub-prompt during playing: Joker Lead Suit Declaration
     if (s.phase === 'playing' && s.currentPlayer === 0 && this.pendingJokerCard !== null) {
       panel.classList.remove('hidden');
-      const trick1 = s.trickNumber === 1 && s.giruda !== SUIT_NO_TRUMP;
-      const legalSuits = [0, 1, 2, 3].filter((su) => !(trick1 && su === s.giruda));
+      const isTrick1 = s.trickNumber === 1;
+      const blockGiruda = isTrick1 && s.giruda !== SUIT_NO_TRUMP;
+      const legalSuits = [0, 1, 2, 3].filter((su) => !(blockGiruda && su === s.giruda));
       panel.innerHTML = `
         <h3>${t(L, 'jokerLeadTitle')}</h3>
-        <p class="phase-desc">${t(L, 'jokerLeadPrompt')}${trick1 ? `<br/><em>${t(L, 'jokerLeadTrick1Note')}</em>` : ''}</p>
+        <p class="phase-desc">${t(L, 'jokerLeadPrompt')}${isTrick1 ? `<br/><em>${t(L, 'jokerLeadTrick1Note')}</em>` : ''}</p>
         <div class="suit-picker" style="grid-template-columns:repeat(${legalSuits.length},1fr)">
           ${legalSuits
             .map(
@@ -2154,6 +2295,7 @@ class MightyApp {
 
       // All-cards dropdown for advanced calls (e.g., side Ace / King)
       const allCardOptions = [];
+      allCardOptions.push(`<option value="" disabled ${this.friendSelection.type !== 'card' ? 'selected' : ''}>—</option>`);
       allCardOptions.push(`<option value="${JOKER_ID}" ${this.friendSelection.type === 'card' && this.friendSelection.card === JOKER_ID ? 'selected' : ''}>${formatCardText(JOKER_ID, L)}</option>`);
       for (const su of [0, 2, 3, 1]) {
         for (let r = 12; r >= 0; r--) {
@@ -2195,6 +2337,7 @@ class MightyApp {
         });
       });
       panel.querySelector('#friend-card-select').addEventListener('change', (e) => {
+        if (!e.target.value) return;
         this.friendSelection = { type: 'card', card: Number(e.target.value) };
         this.renderPhasePanel();
       });
@@ -2256,8 +2399,8 @@ class MightyApp {
       el.style.setProperty('--fan-rot', `${(offset * 1.9).toFixed(2)}deg`);
       el.style.setProperty('--fan-y', `${arcDrop.toFixed(1)}px`);
 
-      el.addEventListener('pointerenter', () => {
-        if (!el.classList.contains('card-illegal')) sound.cardHover();
+      el.addEventListener('pointerenter', (e) => {
+        if (e.pointerType !== 'touch' && !el.classList.contains('card-illegal')) sound.cardHover();
       });
       el.addEventListener('click', () => this.handleHumanCardClick(card));
       container.appendChild(el);
@@ -2325,7 +2468,13 @@ class MightyApp {
       } else if (isLeader && s.trickNumber === 1 && s.giruda !== SUIT_NO_TRUMP) {
         msg = t(L, 'hintTrick1Lead', { giruda: s.giruda });
       } else if (isLeader) {
-        const canHuntJoker = s.trickNumber >= 2 && s.trickNumber <= 9 && hand0.includes(jc);
+        const jokerPlayed = (s.completedTricks || []).some((tr) => (tr.plays || []).some((pl) => pl.card === JOKER_ID));
+        const canHuntJoker =
+          s.trickNumber >= 2 &&
+          s.trickNumber <= 9 &&
+          hand0.includes(jc) &&
+          !jokerPlayed &&
+          !hand0.includes(JOKER_ID);
         msg = canHuntJoker
           ? t(L, 'hintYourLead', { jokerCall: formatCardText(jc, L) })
           : t(L, 'hintYourLeadPlain');

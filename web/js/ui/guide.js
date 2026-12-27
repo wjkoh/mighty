@@ -13,8 +13,8 @@ import {
   getJokerCallCard,
   isPointCard,
   createCardElement,
-} from './cards-svg.js';
-import { SUIT_NAMES, t } from '../i18n.js';
+} from './cards-svg.js?v=20261227k';
+import { SUIT_NAMES, t } from '../i18n.js?v=20261227k';
 
 const GUIDE_TABS = {
   en: [
@@ -70,7 +70,10 @@ export class GuideController {
     for (const tab of tabs) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `guide-tab ${this.activeTab === tab.id ? 'active' : ''}`;
+      const isSelected = this.activeTab === tab.id;
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+      btn.className = `guide-tab ${isSelected ? 'active' : ''}`;
       btn.textContent = tab.label;
       btn.addEventListener('click', () => {
         this.activeTab = tab.id;
@@ -480,14 +483,14 @@ export function renderCardTracker(containerEl, state, lang, fourColor) {
 
   let remainingPts = 0;
   for (let c = 0; c < 52; c++) {
-    if (isPointCard(c) && !played.has(c)) remainingPts++;
+    if (isPointCard(c) && !played.has(c) && !myBuried.has(c)) remainingPts++;
   }
   let remainingTrumps = 0;
   if (state.giruda >= 0 && state.giruda <= 3) {
     const mighty = getMightyCard(state.giruda);
     for (let r = 0; r < 13; r++) {
       const c = state.giruda * 13 + r;
-      if (c !== mighty && !played.has(c)) remainingTrumps++;
+      if (c !== mighty && !played.has(c) && !myBuried.has(c)) remainingTrumps++;
     }
   }
 

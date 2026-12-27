@@ -46,7 +46,7 @@ type Bid struct {
 type BidAction struct {
 	Type   string `json:"type"`
 	Amount int    `json:"amount,omitempty"`
-	Suit   Suit   `json:"suit,omitempty"`
+	Suit   Suit   `json:"suit"`
 }
 
 // BidHistoryEntry records a step in the bidding auction.
@@ -54,7 +54,7 @@ type BidHistoryEntry struct {
 	Player int    `json:"player"`
 	Type   string `json:"type"`
 	Amount int    `json:"amount,omitempty"`
-	Suit   Suit   `json:"suit,omitempty"`
+	Suit   Suit   `json:"suit"`
 }
 
 // FriendSpec describes the Declarer's Friend call.
@@ -93,14 +93,14 @@ type CompletedTrick struct {
 type GameEvent struct {
 	Type               string      `json:"type"`
 	Player             int         `json:"player"`
-	Card               Card        `json:"card,omitempty"`
+	Card               Card        `json:"card"`
 	Amount             int         `json:"amount,omitempty"`
-	Suit               Suit        `json:"suit,omitempty"`
-	JokerSuit          Suit        `json:"jokerSuit,omitempty"`
+	Suit               Suit        `json:"suit"`
+	JokerSuit          Suit        `json:"jokerSuit"`
 	JokerCallActive    bool        `json:"jokerCallActive,omitempty"`
 	FriendJustRevealed bool        `json:"friendJustRevealed,omitempty"`
 	TrickCompleted     bool        `json:"trickCompleted,omitempty"`
-	TrickWinner        int         `json:"trickWinner,omitempty"`
+	TrickWinner        int         `json:"trickWinner"`
 	TrickPoints        int         `json:"trickPoints,omitempty"`
 	GirudaChanged      bool        `json:"girudaChanged,omitempty"`
 	FriendSpec         *FriendSpec `json:"friendSpec,omitempty"`
@@ -522,6 +522,9 @@ func ApplyKittyDiscard(state *State, discards []Card, newGiruda Suit) (*State, e
 		discardSet[c] = true
 	}
 
+	if state.OriginalBid == nil {
+		return nil, errors.New("missing original bid")
+	}
 	if !CanChangeGiruda(state.OriginalBid.Amount, state.OriginalBid.Suit, newGiruda) {
 		return nil, fmt.Errorf("cannot change giruda from %s to %s at bid %d",
 			state.OriginalBid.Suit.Symbol(), newGiruda.Symbol(), state.OriginalBid.Amount)

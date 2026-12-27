@@ -60,7 +60,7 @@ function startStaticServer(dir) {
       const urlPath = (req.url || '/').split('?')[0];
       const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
       const fullPath = path.resolve(dir, rel);
-      if (!fullPath.startsWith(dir)) {
+      if (fullPath !== dir && !fullPath.startsWith(dir + path.sep)) {
         res.writeHead(403);
         res.end('Forbidden');
         return;
@@ -278,6 +278,10 @@ async function assertNoGameplayOverlap(cdp, label) {
       if (vis(badge) && vis(tl) && overlap(badge.getBoundingClientRect(), tl.getBoundingClientRect(), 0.5)) {
         issues.push(r.name + ' badge covers top-left rank');
       }
+    }
+    const coachBody = document.getElementById('coach-body')?.textContent || '';
+    if (coach && /\{[a-zA-Z0-9_]+\}/.test(coachBody)) {
+      issues.push('Unresolved i18n placeholder in AI Coach: ' + coachBody);
     }
     if (panel) {
       for (const seat of seats) {
@@ -534,53 +538,157 @@ async function runSuite() {
     await advanceToPlayingPhase(cdp);
     await cdp.waitFor(`window.__mightyApp.state?.currentPlayer === 0 && !window.__mightyApp.botBusy`, 'seat 0 play turn');
 
-    // Two-Tap Mobile Confirmation check: Tap 1 selects card without playing; Tap 2 submits!
-    const handBeforeTap1 = await cdp.eval(`window.__mightyApp.state.hands[0].length`);
-    await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
-    const armedCheck = await cdp.eval(`({
-      handLen: window.__mightyApp.state.hands[0].length,
-      armed: window.__mightyApp.armedCard,
-      confirmVisible: !document.getElementById('play-confirm-bar').classList.contains('hidden'),
-      hasArmedClass: !!document.querySelector('#player-hand .playing-card.card-armed'),
-    })`);
-    assert(armedCheck.handLen === handBeforeTap1, 'Tap 1 on mobile must NOT immediately play card');
-    assert(armedCheck.armed !== null && armedCheck.confirmVisible && armedCheck.hasArmedClass, `Tap 1 should arm card & show confirm bar: ${JSON.stringify(armedCheck)}`);
-    await cdp.shot('mighty-mobile-armed-664');
-    // Tap 2 on the armed card submits it (handling optional Joker/Joker-Call popup if triggered)
-    await cdp.touchTap('#player-hand .playing-card.card-armed');
-    await sleep(120);
-    const hasPendingPrompt = await cdp.eval(`!document.getElementById('phase-panel').classList.contains('hidden')`);
-    if (hasPendingPrompt) {
-      const btnSel = await cdp.eval(`document.querySelector('#phase-panel button[data-joker-suit], #phase-panel #btn-jc-no') ? (document.querySelector('#phase-panel button[data-joker-suit]') ? '#phase-panel button[data-joker-suit]' : '#phase-panel #btn-jc-no') : null`);
-      if (btnSel) await cdp.touchTap(btnSel);
+    // Play a COMPLETE real 10-trick Mighty hand via mobile touch!
+    // Exercises: two-tap arm/switch/cancel/submit, illegal card touch (ZERO tilt!), Play button submit, forced 1-tap Trick 10, and real Result Modal!
+    await cdp.eval(`window.__mightyApp.prefs.speed = 'brisk'; window.__mightyApp.savePrefs();`);
+    let testedTwoTapSwitch = false;
+    let testedIllegalTouch = false;
+    let testedPlayBtn = false;
+    let testedForcedOneTap = false;
+    let capturedActiveTrick = false;
+    let tricksPlayedByTouch = 0;
+    const playDeadline = Date.now() + 80000;
+
+    while (Date.now() < playDeadline) {
+      const st = await cdp.eval(`(() => {
+        const app = window.__mightyApp;
+        const s = app?.state;
+        return {
+          phase: s?.phase,
+          cur: s?.currentPlayer,
+          trick: s?.trickNumber,
+          handLen: (s?.hands?.[0] || []).length,
+          legalLen: (app?.legal?.legalCards || []).length,
+          hasIllegal: !!document.querySelector('#player-hand .playing-card.card-illegal'),
+          botBusy: app?.botBusy,
+          freeze: !!app?.trickFreeze,
+          resultOpen: document.getElementById('result-modal').classList.contains('open'),
+        };
+      })()`);
+      if (st.phase === 'round_end' && st.resultOpen) break;
+      if (st.botBusy || st.freeze || st.cur !== 0 || st.phase !== 'playing') {
+        await sleep(60);
+        continue;
+      }
+
+      if (tricksPlayedByTouch === 1) {
+        await cdp.setViewport(375, 667, true);
+        await assertNoGameplayOverlap(cdp, 'Mighty Trick 2 on 375x667');
+      } else if (tricksPlayedByTouch === 2) {
+        await cdp.setViewport(390, 664, true);
+      }
+
+      // Test touching a grayed-out illegal card: must NOT tilt or play!
+      if (!testedIllegalTouch && st.hasIllegal) {
+        await cdp.touchTap('#player-hand .playing-card.card-illegal');
+        const illCheck = await cdp.eval(`(() => {
+          const el = document.querySelector('#player-hand .playing-card.card-illegal');
+          return {
+            transform: getComputedStyle(el).transform,
+            handLen: window.__mightyApp.state.hands[0].length,
+            armed: window.__mightyApp.armedCard,
+          };
+        })()`);
+        assert(illCheck.transform === 'none', `Grayed-out illegal card tilted on touch! transform=${illCheck.transform}`);
+        assert(illCheck.handLen === st.handLen, 'Touching illegal card must not play it');
+        assert(illCheck.armed === null, 'Touching illegal card must not arm it');
+        await cdp.shot('mighty-mobile-illegal-untilt-664');
+        testedIllegalTouch = true;
+      }
+
+      if (st.legalLen === 1) {
+        await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
+        testedForcedOneTap = true;
+      } else if (!testedTwoTapSwitch) {
+        const touchAction = await cdp.eval(`getComputedStyle(document.querySelector('#player-hand .playing-card')).touchAction`);
+        assert(touchAction.includes('manipulation'), `Expected touch-action: manipulation on cards, got: ${touchAction}`);
+        await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
+        const armed1 = await cdp.eval(`({ handLen: window.__mightyApp.state.hands[0].length, armed: window.__mightyApp.armedCard, bar: !document.getElementById('play-confirm-bar').classList.contains('hidden') })`);
+        assert(armed1.handLen === st.handLen && armed1.armed !== null && armed1.bar, `Tap 1 must arm card: ${JSON.stringify(armed1)}`);
+        await cdp.shot('mighty-mobile-armed-cardA');
+
+        // Switch selection to another legal card, then cancel, then 2-tap submit
+        await cdp.touchTap('#player-hand .playing-card:not(.card-illegal):not(.card-armed)');
+        const armed2 = await cdp.eval(`({ handLen: window.__mightyApp.state.hands[0].length, armed: window.__mightyApp.armedCard })`);
+        assert(armed2.handLen === st.handLen && armed2.armed !== armed1.armed, 'Switching selection must update armedCard without playing');
+        await cdp.touchTap('#btn-cancel-play');
+        assert(await cdp.eval(`window.__mightyApp.armedCard === null`), 'Cancel must disarm');
+
+        await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
+        await cdp.touchTap('#player-hand .playing-card.card-armed');
+        testedTwoTapSwitch = true;
+      } else if (!testedPlayBtn) {
+        await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
+        await cdp.waitFor(`!document.getElementById('play-confirm-bar').classList.contains('hidden')`, 'confirm bar');
+        await cdp.touchTap('#btn-confirm-play');
+        testedPlayBtn = true;
+      } else {
+        await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
+        await cdp.touchTap('#player-hand .playing-card.card-armed');
+      }
+
+      await sleep(110);
+      const hasPrompt = await cdp.eval(`!document.getElementById('phase-panel').classList.contains('hidden')`);
+      if (hasPrompt) {
+        const btnSel = await cdp.eval(`document.querySelector('#phase-panel button[data-joker-suit]') ? '#phase-panel button[data-joker-suit]' : '#phase-panel #btn-jc-no'`);
+        await cdp.touchTap(btnSel);
+      }
+
+      if (!capturedActiveTrick) {
+        await cdp.waitFor(`document.querySelectorAll('#trick-slots .trick-slot .playing-card').length === 5`, '5 cards on table');
+        await assertNoGameplayOverlap(cdp, 'Mighty 5-card active trick 390x664');
+        await cdp.shot('mighty-mobile-active-trick-664');
+        capturedActiveTrick = true;
+      } else {
+        await cdp.waitFor(`window.__mightyApp.state.hands[0].length === ${st.handLen - 1}`, 'card played');
+      }
+      tricksPlayedByTouch++;
+      await sleep(70);
     }
 
-    // Wait until all 5 cards are simultaneously visible on the table during trickFreeze!
-    await cdp.waitFor(`document.querySelectorAll('#trick-slots .trick-slot .playing-card').length === 5`, '5 cards on table');
-    const trickAudit = await assertNoGameplayOverlap(cdp, 'Mighty 5-card active trick 390x664');
-    await cdp.shot('mighty-mobile-active-trick-664');
-    console.log(`  ✓ Verified two-tap confirm + 5-card active trick on 390x664: ${trickAudit.slotsCount} played cards, ${trickAudit.seatsCount} AI seats, ZERO overlaps!`);
+    assert(tricksPlayedByTouch === 10, `Expected 10 tricks played by touch, got ${tricksPlayedByTouch}`);
+    assert(testedTwoTapSwitch && testedPlayBtn && testedForcedOneTap, `Two-tap coverage incomplete: switch=${testedTwoTapSwitch} playBtn=${testedPlayBtn} forced=${testedForcedOneTap}`);
+    await sleep(220);
+    const realResFit = await cdp.eval(`(() => {
+      const c = document.getElementById('result-card');
+      return { sh: c.scrollHeight, ch: c.clientHeight, sw: c.scrollWidth, cw: c.clientWidth };
+    })()`);
+    assert(realResFit.sh <= realResFit.ch + 2 && realResFit.sw <= realResFit.cw + 2, `Real Result modal overflow on 390x664: ${JSON.stringify(realResFit)}`);
+    await cdp.shot('mighty-mobile-result-664');
 
-    // Also verify Play-button confirm on 375x667 (iPhone SE)
-    await cdp.waitFor(`window.__mightyApp.state?.currentPlayer === 0 && !window.__mightyApp.botBusy && !window.__mightyApp.trickFreeze`, 'next play turn');
-    await cdp.setViewport(375, 667, true);
+    // Verify clicking Guide from inside Result Modal opens Guide ON TOP of Result Modal (z-index fix)
+    await cdp.touchTap('#btn-res-guide');
+    await cdp.waitFor(`document.getElementById('guide-modal').classList.contains('open')`, 'guide opened over result modal');
+    const guideOnTop = await cdp.eval(`(() => {
+      const closeBtn = document.getElementById('btn-guide-close');
+      const r = closeBtn.getBoundingClientRect();
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !!top && (top === closeBtn || closeBtn.contains(top));
+    })()`);
+    assert(guideOnTop, 'Guide modal must render ON TOP of Result modal when opened via #btn-res-guide');
+    await cdp.shot('mighty-mobile-guide-over-result-664');
+    await cdp.touchTap('#btn-guide-close');
+    await cdp.waitFor(`!document.getElementById('guide-modal').classList.contains('open')`, 'guide closed over result');
+    console.log(`  ✓ Completed FULL 10-trick Mighty game via mobile touch (illegal untilt=${testedIllegalTouch}, forced 1-tap=${testedForcedOneTap}, Guide-over-Result OK)!`);
+
+    // Deal Round 2, play 1 trick, and verify mid-hand mobile reload persistence
+    await cdp.touchTap('#btn-next-round');
+    await cdp.waitFor(`!document.getElementById('result-modal').classList.contains('open')`, 'Round 2 started');
+    await advanceToPlayingPhase(cdp);
+    await cdp.waitFor(`window.__mightyApp.state?.currentPlayer === 0 && !window.__mightyApp.botBusy`, 'Round 2 Seat 0 turn');
+    const r2LegalLen = await cdp.eval(`window.__mightyApp.legal.legalCards.length`);
     await cdp.touchTap('#player-hand .playing-card:not(.card-illegal)');
-    await cdp.waitFor(`!document.getElementById('play-confirm-bar').classList.contains('hidden')`, 'confirm bar on 375x667');
-    await cdp.touchTap('#btn-confirm-play');
-    await sleep(120);
-    const hasPrompt2 = await cdp.eval(`!document.getElementById('phase-panel').classList.contains('hidden')`);
-    if (hasPrompt2) {
+    if (r2LegalLen > 1) await cdp.touchTap('#player-hand .playing-card.card-armed');
+    await sleep(110);
+    if (await cdp.eval(`!document.getElementById('phase-panel').classList.contains('hidden')`)) {
       const btnSel = await cdp.eval(`document.querySelector('#phase-panel button[data-joker-suit]') ? '#phase-panel button[data-joker-suit]' : '#phase-panel #btn-jc-no'`);
       await cdp.touchTap(btnSel);
     }
-    await cdp.waitFor(`document.querySelectorAll('#trick-slots .trick-slot .playing-card').length === 5`, '5 cards on 375x667');
-    await assertNoGameplayOverlap(cdp, 'Mighty 5-card active trick 375x667');
-    console.log('  ✓ Verified Play-button confirm + 5-card active trick on 375x667 (iPhone SE): ZERO overlaps!');
+    await cdp.waitFor(`!window.__mightyApp.botBusy && !window.__mightyApp.trickFreeze && window.__mightyApp.state?.hands[0].length <= 9`, 'Round 2 Trick 1 done');
 
     // 5. Mobile mid-hand reload persistence
     console.log('\n[Test 5] Mobile mid-hand reload persistence...');
     await cdp.setViewport(390, 664, true);
-    await cdp.waitFor(`!window.__mightyApp.botBusy && !window.__mightyApp.trickFreeze && window.__mightyApp.state?.hands[0].length <= 8`, 'after 2 tricks');
     const beforeReload = await cdp.eval(`({ trick: window.__mightyApp.state.trickNumber, handLen: window.__mightyApp.state.hands[0].length })`);
     await cdp.send('Page.reload');
     await cdp.waitFor(`window.__mightyApp && document.getElementById('loading-overlay')?.classList.contains('fade-out')`, 'reload boot');
@@ -594,41 +702,6 @@ async function runSuite() {
     assert(afterReload.handLen === beforeReload.handLen, `Hand length mismatch after reload: ${afterReload.handLen} vs ${beforeReload.handLen}`);
     await assertNoGameplayOverlap(cdp, 'Mighty post-reload 390x664');
     console.log(`  ✓ Mid-hand mobile reload preserved Trick ${afterReload.trick} (${afterReload.handLen} cards in hand)`);
-
-    // Capture uncluttered Result Modal on mobile 390x664 and verify zero overflow
-    await cdp.eval(`(() => {
-      const app = window.__mightyApp;
-      app.state.result = {
-        rulingWon: true,
-        rulingPoints: 15,
-        oppositionPoints: 5,
-        contract: 14,
-        declarer: 0,
-        friend: 2,
-        declarerTrickPts: 9,
-        friendTrickPts: 4,
-        kittyPts: 2,
-        baseUnit: 2,
-        multiplier: 1,
-        unitScore: 2,
-        multiplierTags: [],
-        deltas: [4, -2, 2, -2, -2],
-      };
-      app.lastAiAdaptation = {
-        adaptive: true, prev: 50, next: 58, delta: 8, won: true,
-        prevTier: app.getAiTier(50), nextTier: app.getAiTier(58),
-      };
-      app.renderResultModal();
-      app.openModal('result-modal');
-    })()`);
-    await sleep(220);
-    const resFit = await cdp.eval(`(() => {
-      const c = document.getElementById('result-card');
-      return { sh: c.scrollHeight, ch: c.clientHeight, sw: c.scrollWidth, cw: c.clientWidth };
-    })()`);
-    assert(resFit.sh <= resFit.ch + 2 && resFit.sw <= resFit.cw + 2, `Result modal overflow on 390x664: ${JSON.stringify(resFit)}`);
-    await cdp.shot('mighty-mobile-result-664');
-    await cdp.eval(`window.__mightyApp.closeModal('result-modal')`);
 
     // 6. Desktop 1440x900 arc layout preservation check
     console.log('\n[Test 6] Desktop 1440x900 5-seat arc layout preservation check...');

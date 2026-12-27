@@ -67,7 +67,7 @@ class SoundEngine {
   tone(freq, dur, { type = 'square', gain = 0.05, delay = 0, endFreq = null } = {}) {
     if (this.muted) return;
     const ctx = this.unlock(false);
-    if (!ctx) return;
+    if (!ctx || ctx.state !== 'running') return;
     const t0 = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
@@ -86,7 +86,7 @@ class SoundEngine {
   noiseBurst(dur, { cutoff = 2200, gain = 0.065, delay = 0 } = {}) {
     if (this.muted) return;
     const ctx = this.unlock(false);
-    if (!ctx) return;
+    if (!ctx || ctx.state !== 'running') return;
     const sampleRate = ctx.sampleRate;
     const len = Math.max(1, Math.floor(sampleRate * dur));
     const buf = ctx.createBuffer(1, len, sampleRate);

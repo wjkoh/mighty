@@ -283,8 +283,9 @@ func ChooseBidActionWithLevel(state *State, player int, diff Difficulty, aiLevel
 
 	if state.HighestBid != nil && state.HighestBid.Player == player {
 		return BidDecision{
-			Action:    BidAction{Type: "pass"},
-			ReasonKey: "coach_bid_pass",
+			Action:       BidAction{Type: "pass"},
+			ReasonKey:    "coach_bid_pass",
+			ReasonParams: map[string]any{"current": state.HighestBid.Amount},
 		}
 	}
 
@@ -808,7 +809,7 @@ func SelectTacticalMove(state *State, player int, belief *BeliefState, rng *rand
 					}
 					enemyVoids := 0
 					for p := 0; p < NumPlayers; p++ {
-						if p != player && belief.Voids[p][s] {
+						if p != player && getAllyProb(p) < 0.5 && belief.Voids[p][s] {
 							enemyVoids++
 						}
 					}
@@ -1103,22 +1104,22 @@ func sampleDeterminizedWorld(state *State, viewer int, belief *BeliefState, rng 
 			}
 		}
 		if fcIdx >= 0 {
-			r := rng.Float64()
-			chosenIdx := -1
+			totalW := 0.0
 			for i := range slots {
 				if !slots[i].isKitty && slots[i].need > 0 && belief.FriendProb[slots[i].player] > 0 {
-					r -= belief.FriendProb[slots[i].player]
-					if r <= 0 {
-						chosenIdx = i
-						break
-					}
+					totalW += belief.FriendProb[slots[i].player]
 				}
 			}
-			if chosenIdx < 0 {
+			chosenIdx := -1
+			if totalW > 0 {
+				r := rng.Float64() * totalW
 				for i := range slots {
-					if !slots[i].isKitty && slots[i].player != declarer && slots[i].need > 0 {
-						chosenIdx = i
-						break
+					if !slots[i].isKitty && slots[i].need > 0 && belief.FriendProb[slots[i].player] > 0 {
+						r -= belief.FriendProb[slots[i].player]
+						if r <= 0 {
+							chosenIdx = i
+							break
+						}
 					}
 				}
 			}
@@ -1250,6 +1251,37 @@ func rolloutWorldToEnd(sim *State, rng *rand.Rand) RoundResult {
 	light.JokerCall = jokerCall
 	light.Played = played
 
+	for _, t := range sim.CompletedTricks {
+		req := t.LeadSuit
+		if t.JokerDeclaredSuit >= 0 {
+			req = t.JokerDeclaredSuit
+		}
+		if req >= 0 && req < 4 {
+			for i, pl := range t.Plays {
+				if i == 0 {
+					continue
+				}
+				if pl.Card != JokerCard && pl.Card != mighty && pl.Card.Suit() != req {
+					light.Voids[pl.Player][req] = true
+				}
+			}
+		}
+	}
+	if len(sim.CurrentTrick) > 1 {
+		req := sim.TrickLeadSuit
+		if sim.TrickJokerDeclaredSuit >= 0 {
+			req = sim.TrickJokerDeclaredSuit
+		}
+		if req >= 0 && req < 4 {
+			for i := 1; i < len(sim.CurrentTrick); i++ {
+				pl := sim.CurrentTrick[i]
+				if pl.Card != JokerCard && pl.Card != mighty && pl.Card.Suit() != req {
+					light.Voids[pl.Player][req] = true
+				}
+			}
+		}
+	}
+
 	for sim.Phase == PhasePlaying {
 		p := sim.CurrentPlayer
 		exactFriend := sim.FriendSecretPlayer
@@ -1262,6 +1294,15 @@ func rolloutWorldToEnd(sim *State, rng *rand.Rand) RoundResult {
 		light.MightyUnseen = !light.Played[mighty]
 
 		mv := SelectTacticalMove(sim, p, &light, rng, 0, exactFriend)
+		if len(sim.CurrentTrick) > 0 {
+			req := sim.TrickLeadSuit
+			if sim.TrickJokerDeclaredSuit >= 0 {
+				req = sim.TrickJokerDeclaredSuit
+			}
+			if req >= 0 && req < 4 && mv.Card != JokerCard && mv.Card != mighty && mv.Card.Suit() != req {
+				light.Voids[p][req] = true
+			}
+		}
 		light.Played[mv.Card] = true
 		applyPlayInPlace(sim, p, mv, false)
 	}
@@ -1356,7 +1397,12 @@ func ChoosePlayMoveWithLevel(state *State, player int, diff Difficulty, aiLevel 
 		return PlayDecision{Move: PlayMove{Card: NoCard, JokerSuit: -1}, ReasonKey: "coach_play_general"}
 	}
 	if len(moves) == 1 {
-		return PlayDecision{Move: moves[0], ReasonKey: "coach_play_forced", WinRatePct: -1}
+		return PlayDecision{
+			Move:         moves[0],
+			ReasonKey:    "coach_play_forced",
+			ReasonParams: map[string]any{"card": int(moves[0].Card)},
+			WinRatePct:   -1,
+		}
 	}
 
 	belief := BuildBelief(state, player)
