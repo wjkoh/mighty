@@ -642,13 +642,15 @@ async function runSuite() {
     console.log('\nALL REAL-WORLD HUMAN-PLAY E2E TESTS PASSED WITH ZERO ERRORS!\n');
     ws.close();
   } finally {
-    chrome.kill('SIGKILL');
-    if (staticServer) staticServer.close();
-    fs.rmSync(userDataDir, { recursive: true, force: true });
+    try { chrome.kill('SIGKILL'); } catch {}
+    try { if (staticServer) staticServer.close(); } catch {}
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch {}
   }
 }
 
-runSuite().catch((err) => {
-  console.error('\nE2E TEST FAILED:', err);
-  process.exit(1);
-});
+runSuite()
+  .then(() => process.exit(0))
+  .catch((err) => {
+    console.error('\nE2E TEST FAILED:', err);
+    process.exit(1);
+  });

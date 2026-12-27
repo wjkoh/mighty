@@ -126,6 +126,7 @@ class MightyApp {
     this.coachHighlightCards = new Set();
     this.coachTurnKey = '';
     this.coachPending = false;
+    this.coachRequestId = 0;
     this.seatBubbles = ['', '', '', '', ''];
     this.bannerTimer = 0;
     this.lastAiAdaptation = null;
@@ -415,7 +416,7 @@ class MightyApp {
       this.tutorialMode = false;
       this.startNewRound();
     });
-    document.getElementById('btn-settings-reset').addEventListener('click', () => {
+    document.getElementById('btn-settings-reset').addEventListener('click', async () => {
       this.prefs.cumulativeScores = [0, 0, 0, 0, 0];
       this.prefs.roundNumber = 1;
       this.prefs.dealer = 0;
@@ -424,8 +425,14 @@ class MightyApp {
       this.clearSession();
       this.savePrefs();
       this.closeModal('settings-modal');
+      this.closeModal('result-modal');
+      this.closeModal('guide-modal');
+      this.closeModal('welcome-modal');
       this.tutorialMode = false;
-      this.startNewRound();
+      this.applyPrefsToUI();
+      await this.startNewRound({ silent: true });
+      sound.cardDeal();
+      this.showBanner(t(this.prefs.lang, 'bannerReset'), 'jade', 2400);
     });
 
     // Close modals when clicking backdrop (except welcome on first visit)
@@ -688,6 +695,8 @@ class MightyApp {
   // ==================== ROUND LIFECYCLE ====================
   async startNewRound({ silent = false, pauseBots = false } = {}) {
     this.runToken++;
+    this.coachRequestId++;
+    this.coachPending = false;
     this.botBusy = false;
     this.redealPending = false;
     this.trickFreeze = null;
@@ -722,6 +731,8 @@ class MightyApp {
 
   async startTutorial() {
     this.runToken++;
+    this.coachRequestId++;
+    this.coachPending = false;
     this.tutorialMode = true;
     this.botBusy = false;
     this.redealPending = false;
@@ -1204,6 +1215,7 @@ class MightyApp {
     if (!this.state || this.state.currentPlayer !== 0 || this.botBusy || this.trickFreeze || this.redealPending) return;
     const key = turnKey || this.getCoachTurnKey();
     const tok = this.runToken;
+    const reqId = ++this.coachRequestId;
     this.coachPending = true;
     this.coachTurnKey = key;
 
@@ -1214,7 +1226,7 @@ class MightyApp {
         player: 0,
         difficulty: 'master',
       });
-      if (tok !== this.runToken || !this.prefs.coachOn || this.getCoachTurnKey() !== key) return;
+      if (reqId !== this.coachRequestId || tok !== this.runToken || !this.prefs.coachOn || this.getCoachTurnKey() !== key) return;
       const dec = resp.decision;
       const L = this.prefs.lang;
       let text = '';
@@ -1259,7 +1271,9 @@ class MightyApp {
       document.getElementById('coach-popover').classList.remove('hidden');
       if (!silent) sound.bidClick();
     } finally {
-      this.coachPending = false;
+      if (reqId === this.coachRequestId) {
+        this.coachPending = false;
+      }
     }
   }
 

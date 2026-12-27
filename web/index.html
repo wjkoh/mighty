@@ -6,7 +6,7 @@
   <title>Mighty (마이티) | 5-Player Korean Card Game</title>
   <meta name="description" content="Play South Korea's classic 5-player trick-taking card game Mighty (마이티) in your browser against Go WebAssembly AI bots, with a 3-minute tutorial, visual guide, and English/Korean support." />
   <meta name="theme-color" content="#191c24" />
-  <link rel="stylesheet" href="./css/style.css?v=20261227c" />
+  <link rel="stylesheet" href="./css/style.css?v=20261227d" />
 </head>
 <body>
   <!-- Full-viewport WebGL2 Balatro-Inspired Domain-Warped Liquid Plasma Vortex -->
@@ -127,11 +127,13 @@
 
       <!-- Main 5-Player Table Stage -->
       <main class="table-stage" id="table-stage">
-        <!-- 4 AI Seats around upper & side arcs -->
-        <section class="seat seat-1" id="seat-1" data-seat="1"></section>
-        <section class="seat seat-2" id="seat-2" data-seat="2"></section>
-        <section class="seat seat-3" id="seat-3" data-seat="3"></section>
-        <section class="seat seat-4" id="seat-4" data-seat="4"></section>
+        <!-- 4 AI Seats around upper & side arcs (top strip on mobile portrait) -->
+        <div class="seats-layer">
+          <section class="seat seat-1" id="seat-1" data-seat="1"></section>
+          <section class="seat seat-2" id="seat-2" data-seat="2"></section>
+          <section class="seat seat-3" id="seat-3" data-seat="3"></section>
+          <section class="seat seat-4" id="seat-4" data-seat="4"></section>
+        </div>
 
         <!-- Dramatic Event Banner -->
         <div id="table-banner" class="table-banner hidden"></div>
@@ -351,6 +353,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=20261227c"></script>
+  <script type="module" src="./js/app.js?v=20261227d"></script>
 </body>
 </html>
