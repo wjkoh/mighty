@@ -1,5 +1,5 @@
 // Mighty — English (default) & Korean (한국어) Localization Dictionary
-import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261227u';
+import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261227v';
 
 export const SUIT_NAMES = {
   en: ['Spades', 'Diamonds', 'Hearts', 'Clubs', 'No-Giruda'],
@@ -32,7 +32,7 @@ export const STRINGS = {
     welcomeEyebrow: "KOREA'S 5-PLAYER TRICK-TAKING CLASSIC",
     welcomeTitle: 'Mighty',
     welcomeLead:
-      'Win the bid, bury 3 kitty cards, call a secret ally, and fight 2 vs. 3 for 20 points against Go WebAssembly AI.',
+      'Bridge meets 5-player hidden-partner play: win the bid, bury 3 cards, call a secret ally, and fight 2 vs. 3 for 20 points.',
     welcomeCard1Title: '3-Min Tutorial',
     welcomeCard1Desc: 'Learn bidding, kitty, Friend, Mighty, and Joker Call in one hand.',
     welcomeCard2Title: 'Play Now',
@@ -291,7 +291,7 @@ export const STRINGS = {
     welcomeEyebrow: '대한민국 정통 5인 전략 카드게임',
     welcomeTitle: '마이티',
     welcomeLead:
-      '경매로 주공이 되어 바닥패 3장을 정리하고, 숨은 프렌드와 2 대 3으로 20점을 겨루세요.',
+      '브리지와 나폴레옹 계열의 5인 전략 게임. 경매로 주공이 되어 숨은 프렌드와 2 대 3으로 20점을 겨루세요.',
     welcomeCard1Title: '3분 튜토리얼',
     welcomeCard1Desc: '경매, 바닥패, 프렌드, 마이티, 조커콜을 한 판으로 익힙니다.',
     welcomeCard2Title: '바로 시작',

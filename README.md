@@ -6,6 +6,15 @@ An open-source web edition of South Korea's classic 5-player trick-taking card g
 
 Play online at **[wjkoh.com/mighty](https://wjkoh.com/mighty/)**.
 
+## If You Know Other Card Games
+
+Born on 1970s Korean university campuses from **Japanese Napoleon**, Mighty blends familiar ideas from classic trick-takers:
+
+- **Bridge, Spades, or Whist:** Core follow-suit trick-taking, trump suit (Giruda) and No-Trump bidding, and drawing enemy trumps.
+- **Call-Ace Euchre, Sheepshead, or Skat:** 5-player 2 vs. 3 play where the auction winner buries 3 kitty cards and calls a hidden partner by naming a card.
+- **500 or Euchre:** Super-trump cards ranked above the trump Ace (Mighty and Joker), balanced by the Joker Call counter.
+- **Hearts or Pinochle:** Point-trick scoring instead of counting tricks: only the twenty 10–A cards score 1 point each.
+
 ## Highlights
 
 - **Pure Go + WebAssembly AI Engine:** All rules, card-counting belief tracking, exhaustive 286-subset Kitty discard optimization, and determinized Perfect-Information Monte Carlo search run inside a dedicated Web Worker in compiled Go WASM. Bots observe strictly legal public trick history plus their own hand, never peeking at hidden cards.

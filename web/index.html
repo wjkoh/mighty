@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Mighty | Korea's Classic 5-Player Card Game</title>
-  <meta name="description" content="Play South Korea's classic 5-player trick-taking card game Mighty (마이티) in your browser against Go WebAssembly AI bots, with a 3-minute tutorial, visual guide, and English/Korean support." />
+  <meta name="description" content="Play South Korea's classic 5-player trick-taking card game Mighty (마이티) in your browser. Think Bridge meets 5-player hidden-partner Napoleon with a Joker, powered by Go WebAssembly AI, a 3-minute tutorial, visual guide, and English/Korean support." />
   <meta name="theme-color" content="#191c24" />
-  <link rel="stylesheet" href="./css/style.css?v=20261227u" />
+  <link rel="stylesheet" href="./css/style.css?v=20261227v" />
 </head>
 <body>
   <!-- Full-viewport WebGL2 Balatro-Inspired Domain-Warped Liquid Plasma Vortex -->
@@ -136,13 +136,19 @@
       <!-- Main 5-Player Table Stage -->
       <main class="table-stage" id="table-stage">
         <!-- Compact Visual Mobile/Tablet Team Bar (Directly above opponent seats) -->
-        <div class="mobile-team-strip hidden" id="mobile-team-strip" aria-label="Team scoreboard">
-          <div class="mts-row">
-            <span class="mts-side mts-ruling" id="mts-ruling">Ruling 0/13</span>
-            <div class="trick-dots-bar mts-trick-dots" id="m-trick-dots" aria-hidden="true"></div>
-            <span class="mts-side mts-opp" id="mts-opp">0 Opp</span>
+        <div class="mobile-team-strip is-preplay" id="mobile-team-strip" aria-label="Team scoreboard">
+          <div class="mts-meta-row" id="mts-meta-row">
+            <span class="mts-contract" id="mts-contract"></span>
+            <span class="mts-ai" id="mts-ai"></span>
           </div>
-          <div class="gauge-pips mts-pips" id="m-pt-pips" aria-hidden="true"></div>
+          <div class="mts-score-body" id="mts-score-body">
+            <div class="mts-row">
+              <span class="mts-side mts-ruling" id="mts-ruling">Ruling 0/13</span>
+              <div class="trick-dots-bar mts-trick-dots" id="m-trick-dots" aria-hidden="true"></div>
+              <span class="mts-side mts-opp" id="mts-opp">0 Opp</span>
+            </div>
+            <div class="gauge-pips mts-pips" id="m-pt-pips" aria-hidden="true"></div>
+          </div>
         </div>
 
         <!-- 4 AI Seats around upper & side arcs (top strip on mobile portrait) -->
@@ -386,6 +392,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=20261227u"></script>
+  <script type="module" src="./js/app.js?v=20261227v"></script>
 </body>
 </html>

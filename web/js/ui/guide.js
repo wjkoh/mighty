@@ -13,8 +13,8 @@ import {
   getJokerCallCard,
   isPointCard,
   createCardElement,
-} from './cards-svg.js?v=20261227u';
-import { SUIT_NAMES, t } from '../i18n.js?v=20261227u';
+} from './cards-svg.js?v=20261227v';
+import { SUIT_NAMES, t } from '../i18n.js?v=20261227v';
 
 const GUIDE_TABS = {
   en: [
@@ -121,6 +121,16 @@ export class GuideController {
             <p>프렌드를 추리하며 협력해 여당의 공약을 저지하면 승리합니다. 여당을 9점 이하로 막으면 <strong>백런(×2)</strong> 보너스를 얻습니다.</p>
           </div>
         </div>
+        <div class="guide-box accent-violet" style="margin-bottom:18px">
+          <h4>다른 카드게임을 아신다면?</h4>
+          <p style="margin-bottom:10px">마이티는 1970년대 한국 대학가에서 <strong>일본식 나폴레옹</strong>을 바탕으로 발전한 게임으로, 익숙한 트릭 테이킹 규칙이 결합되어 있습니다.</p>
+          <ul class="guide-steps" style="margin-bottom:0">
+            <li><strong>브리지 · 스페이드 · 휘스트:</strong> 무늬 따라내기, 기루다와 노기루다 경매, 기루다 빼기(탈기) 흐름이 같습니다.</li>
+            <li><strong>스카트 · 쉽스헤드 · 콜에이스 유커:</strong> 경매 승자가 바닥패 3장을 정리하고 특정 카드를 불러 숨은 프렌드와 2 대 3으로 맞붙습니다.</li>
+            <li><strong>500 · 유커:</strong> 기루다 에이스보다 강한 최상위 특수 카드인 마이티와 조커, 그리고 조커콜 견제 규칙이 있습니다.</li>
+            <li><strong>하트 · 피노클:</strong> 트릭 수가 아니라 점수 카드 개수로 승패를 가릅니다. 각 무늬 10부터 A까지 20장만 각 1점입니다.</li>
+          </ul>
+        </div>
         <h3>점수 카드 20장 vs 0점 카드</h3>
         <p>일반 52장과 조커 1장을 합쳐 <strong>총 53장</strong>을 씁니다. 각 무늬의 <strong>10, J, Q, K, A</strong>만 1점씩(총 20점) 계산하며, <strong>2~9와 조커는 0점</strong>입니다.</p>
         <div class="guide-card-strip" id="guide-pts-strip"></div>
@@ -141,6 +151,16 @@ export class GuideController {
             <h4>Opposition (3 Defenders)</h4>
             <p>Wins by holding the Ruling Party below their bid while deducing the hidden Friend. Holding them to 9 or fewer points scores a <strong>Back-Run (×2)</strong>.</p>
           </div>
+        </div>
+        <div class="guide-box accent-violet" style="margin-bottom:18px">
+          <h4>If You Know Other Card Games</h4>
+          <p style="margin-bottom:10px">Born on 1970s Korean university campuses from <strong>Japanese Napoleon</strong>, Mighty blends mechanics from several classic trick-takers:</p>
+          <ul class="guide-steps" style="margin-bottom:0">
+            <li><strong>Bridge, Spades, or Whist:</strong> Core follow-suit trick-taking, trump suit (Giruda) and No-Trump bidding, and drawing enemy trumps.</li>
+            <li><strong>Call-Ace Euchre, Sheepshead, or Skat:</strong> 5-player 2 vs. 3 play where the auction winner buries 3 kitty cards and recruits a hidden partner by naming a card.</li>
+            <li><strong>500 or Euchre:</strong> Super-trump cards ranked above the trump Ace (Mighty and Joker), balanced by the Joker Call counter.</li>
+            <li><strong>Hearts or Pinochle:</strong> Point-trick scoring instead of counting tricks: only the twenty 10–A cards score 1 point each.</li>
+          </ul>
         </div>
         <h3>20 Point Cards vs. Zero-Point Cards</h3>
         <p>Mighty uses <strong>53 cards</strong> (52 standard plus 1 Joker). Only <strong>10, J, Q, K, and A</strong> of each suit score 1 point each (20 total). Cards <strong>2–9 and the Joker score 0 points</strong>.</p>

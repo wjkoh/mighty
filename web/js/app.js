@@ -1,8 +1,8 @@
 // Mighty (마이티) — Main Game Controller (Go WASM Worker + WebGL2 + SVG Cards + Bilingual Guide)
 
-import { TableGL } from './webgl/table-gl.js?v=20261227u';
-import { sound } from './audio/sound.js?v=20261227u';
-import { bgm } from './audio/bgm.js?v=20261227u';
+import { TableGL } from './webgl/table-gl.js?v=20261227v';
+import { sound } from './audio/sound.js?v=20261227v';
+import { bgm } from './audio/bgm.js?v=20261227v';
 import {
   SUIT_SPADES,
   SUIT_DIAMONDS,
@@ -18,9 +18,9 @@ import {
   getJokerCallCard,
   formatCardText,
   createCardElement,
-} from './ui/cards-svg.js?v=20261227u';
-import { GuideController, renderCardTracker } from './ui/guide.js?v=20261227u';
-import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227u';
+} from './ui/cards-svg.js?v=20261227v';
+import { GuideController, renderCardTracker } from './ui/guide.js?v=20261227v';
+import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227v';
 
 const STORAGE_KEY = 'mighty_prefs_v1';
 const SESSION_KEY = 'mighty_session_v1';
@@ -48,7 +48,7 @@ const PACE_MS = {
 // ==================== WASM WORKER RPC CLIENT ====================
 class WasmEngineClient {
   constructor() {
-    this.worker = new Worker('./js/wasm-worker.js?v=20261227u');
+    this.worker = new Worker('./js/wasm-worker.js?v=20261227v');
     this.nextId = 1;
     this.pending = new Map();
     this.fatalError = null;
@@ -1940,11 +1940,14 @@ class MightyApp {
     // Contract Pill
     const pill = document.getElementById('contract-pill');
     const cText = document.getElementById('contract-text');
+    const mtsContract = document.getElementById('mts-contract');
     if (s.declarer < 0) {
       pill.classList.add('is-pending');
-      cText.textContent = s.highestBid
+      const pendingTxt = s.highestBid
         ? `${BOT_NAMES[L][s.highestBid.player]}: ${s.highestBid.amount} ${SUIT_SYMBOLS[s.highestBid.suit]}`
         : t(L, 'contractPending');
+      cText.textContent = pendingTxt;
+      if (mtsContract) mtsContract.textContent = pendingTxt;
     } else {
       pill.classList.remove('is-pending');
       const gSym = SUIT_SYMBOLS[s.giruda];
@@ -1957,7 +1960,9 @@ class MightyApp {
         const revName = s.friendRevealed && s.friendPlayer >= 0 ? ` · ${BOT_NAMES[L][s.friendPlayer]}` : '';
         friendHtml = `<span class="c-friend ${s.friendRevealed ? '' : 'is-hidden'}">★ ${fLabel}${revName}</span>`;
       }
-      cText.innerHTML = `<span class="c-giruda">${s.contract} ${gSym}</span>${friendHtml}`;
+      const contractHtml = `<span class="c-giruda">${s.contract} ${gSym}</span>${friendHtml}`;
+      cText.innerHTML = contractHtml;
+      if (mtsContract) mtsContract.innerHTML = contractHtml;
     }
 
     // Live 20-Point Score Gauge + 10-Trick Visual Dots + Diverging Cumulative Bars
@@ -2039,7 +2044,7 @@ class MightyApp {
       if (rulingTile) rulingTile.classList.toggle('is-blazing', rulingDisplay >= s.contract);
 
       if (mobileStrip) {
-        mobileStrip.classList.remove('hidden');
+        mobileStrip.classList.remove('hidden', 'is-preplay');
         const mtsRuling = document.getElementById('mts-ruling');
         const mtsOpp = document.getElementById('mts-opp');
         const mtsDots = document.getElementById('m-trick-dots');
@@ -2059,7 +2064,8 @@ class MightyApp {
     } else {
       gauge.classList.add('hidden');
       if (mobileStrip) {
-        mobileStrip.classList.add('hidden');
+        mobileStrip.classList.remove('hidden');
+        mobileStrip.classList.add('is-preplay');
       }
     }
 
@@ -2071,17 +2077,27 @@ class MightyApp {
       meterBox.className = `ai-meter-box ${tier.cls}`;
       document.getElementById('ai-meter-mode').textContent =
         this.prefs.difficulty === 'adaptive' ? t(L, 'aiModeAdaptive') : t(L, 'aiModeLocked');
-      document.getElementById('ai-meter-lvl').textContent = t(L, 'aiLevelTag', {
+      const lvlText = t(L, 'aiLevelTag', {
         tier: t(L, tier.key),
         lvl,
       });
+      document.getElementById('ai-meter-lvl').textContent = lvlText;
       const deltaEl = document.getElementById('ai-meter-delta');
+      let deltaHtml = '';
       if (this.lastAiAdaptation?.adaptive && this.lastAiAdaptation.delta !== 0) {
         const d = this.lastAiAdaptation.delta;
-        deltaEl.textContent = d > 0 ? `+${d}▲` : `${d}▼`;
-        deltaEl.className = `ai-meter-delta ${d > 0 ? 'delta-up' : 'delta-down'}`;
+        const dTxt = d > 0 ? `+${d}▲` : `${d}▼`;
+        const dCls = d > 0 ? 'delta-up' : 'delta-down';
+        deltaEl.textContent = dTxt;
+        deltaEl.className = `ai-meter-delta ${dCls}`;
+        deltaHtml = `<span class="ai-meter-delta ${dCls}">${dTxt}</span>`;
       } else {
         deltaEl.className = 'ai-meter-delta hidden';
+      }
+      const mtsAi = document.getElementById('mts-ai');
+      if (mtsAi) {
+        mtsAi.className = `mts-ai ${tier.cls}`;
+        mtsAi.innerHTML = `${lvlText}${deltaHtml}`;
       }
       const lit = Math.max(1, Math.round(lvl / 10));
       const segsEl = document.getElementById('ai-meter-segments');
