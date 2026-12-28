@@ -2235,10 +2235,9 @@ button,
 
 /* Full-Screen Native-Scroll SPA Page Views (Guide & Settings) */
 .modal-backdrop.page-view {
+  display: block;
   background: #121722;
   padding: 0;
-  align-items: stretch;
-  justify-content: stretch;
   overflow-y: auto;
   overflow-x: clip;
   -webkit-overflow-scrolling: touch;
