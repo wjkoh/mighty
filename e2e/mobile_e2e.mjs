@@ -499,7 +499,7 @@ async function runSuite() {
     await cdp.shot('mighty-mobile-settings-664');
 
     const footerCheck = await cdp.eval(`(() => {
-      return ['#btn-settings-tutorial', '#btn-settings-new-hand', '#btn-settings-reset'].map(sel => {
+      return ['#btn-settings-tutorial', '#btn-settings-reset'].map(sel => {
         const el = document.querySelector(sel);
         const r = el.getBoundingClientRect();
         const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -536,15 +536,10 @@ async function runSuite() {
     await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'coach auto-refreshed after reset');
     console.log(`  ✓ Reset Scores worked via zero-scroll touch tap ("${postReset.bannerText}") & AI Coach refreshed`);
 
-    // 3. Touch tests for New Hand, Replay Tutorial, Brand Welcome Re-open, Guide, Tracker, BGM
-    console.log('\n[Test 3] Real touch taps: New Hand, Replay Tutorial, Brand Welcome, Guide, Tracker, BGM...');
+    // 3. Touch tests for Replay Tutorial, Brand Welcome Re-open, Guide, Tracker, BGM
+    console.log('\n[Test 3] Real touch taps: Replay Tutorial, Brand Welcome, Guide, Tracker, BGM...');
     await cdp.touchTap('#btn-settings');
     await cdp.waitFor(`document.getElementById('settings-modal').classList.contains('open')`, 'settings open 2');
-    await cdp.touchTap('#btn-settings-new-hand');
-    await cdp.waitFor(`!document.getElementById('settings-modal').classList.contains('open') && window.__mightyApp.state?.hands[0].length === 10`, 'new hand dealt');
-
-    await cdp.touchTap('#btn-settings');
-    await cdp.waitFor(`document.getElementById('settings-modal').classList.contains('open')`, 'settings open 3');
     await cdp.touchTap('#btn-settings-tutorial');
     await cdp.waitFor(`!document.getElementById('tutorial-banner').classList.contains('hidden')`, 'tutorial active');
     await cdp.touchTap('#btn-tut-exit');

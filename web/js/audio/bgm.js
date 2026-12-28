@@ -7,7 +7,7 @@
 //   5. Claude Debussy — Arabesque No. 1 (1888)
 //   6. Erik Satie — Je te veux (1902)
 
-import { sound } from './sound.js?v=20261227z';
+import { sound } from './sound.js?v=20261228a';
 
 const NOTE_FREQ = {};
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];

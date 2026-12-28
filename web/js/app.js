@@ -1,8 +1,8 @@
 // Mighty (마이티) — Main Game Controller (Go WASM Worker + WebGL2 + SVG Cards + Bilingual Guide)
 
-import { TableGL } from './webgl/table-gl.js?v=20261227z';
-import { sound } from './audio/sound.js?v=20261227z';
-import { bgm } from './audio/bgm.js?v=20261227z';
+import { TableGL } from './webgl/table-gl.js?v=20261228a';
+import { sound } from './audio/sound.js?v=20261228a';
+import { bgm } from './audio/bgm.js?v=20261228a';
 import {
   SUIT_SPADES,
   SUIT_DIAMONDS,
@@ -18,9 +18,9 @@ import {
   getJokerCallCard,
   formatCardText,
   createCardElement,
-} from './ui/cards-svg.js?v=20261227z';
-import { GuideController, renderCardTracker } from './ui/guide.js?v=20261227z';
-import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227z';
+} from './ui/cards-svg.js?v=20261228a';
+import { GuideController, renderCardTracker } from './ui/guide.js?v=20261228a';
+import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261228a';
 
 const STORAGE_KEY = 'mighty_prefs_v1';
 const SESSION_KEY = 'mighty_session_v1';
@@ -48,7 +48,7 @@ const PACE_MS = {
 // ==================== WASM WORKER RPC CLIENT ====================
 class WasmEngineClient {
   constructor() {
-    this.worker = new Worker('./js/wasm-worker.js?v=20261227z');
+    this.worker = new Worker('./js/wasm-worker.js?v=20261228a');
     this.nextId = 1;
     this.pending = new Map();
     this.fatalError = null;
@@ -550,11 +550,6 @@ class MightyApp {
       this.closeModal('settings-modal');
       this.startTutorial();
     });
-    document.getElementById('btn-settings-new-hand').addEventListener('click', () => {
-      this.closeModal('settings-modal');
-      this.tutorialMode = false;
-      this.startNewRound();
-    });
     document.getElementById('btn-settings-reset').addEventListener('click', async () => {
       this.prefs.cumulativeScores = [0, 0, 0, 0, 0];
       this.prefs.roundNumber = 1;
@@ -716,7 +711,6 @@ class MightyApp {
     document.getElementById('s-sound-lbl').textContent = t(L, 'settingSound');
     document.getElementById('s-music-credit').textContent = t(L, 'musicCredit');
     document.getElementById('btn-settings-tutorial').textContent = t(L, 'btnReplayTutorial');
-    document.getElementById('btn-settings-new-hand').textContent = t(L, 'btnNewHand');
     document.getElementById('btn-settings-reset').textContent = t(L, 'btnResetScores');
     document.getElementById('s-author-link').textContent = t(L, 'footerAuthor');
     document.getElementById('s-oss-link').textContent = t(L, 'footerOpenSource');
