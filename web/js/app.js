@@ -1,8 +1,8 @@
 // Mighty (마이티) — Main Game Controller (Go WASM Worker + WebGL2 + SVG Cards + Bilingual Guide)
 
-import { TableGL } from './webgl/table-gl.js?v=20261228a';
-import { sound } from './audio/sound.js?v=20261228a';
-import { bgm } from './audio/bgm.js?v=20261228a';
+import { TableGL } from './webgl/table-gl.js?v=20261228b';
+import { sound } from './audio/sound.js?v=20261228b';
+import { bgm } from './audio/bgm.js?v=20261228b';
 import {
   SUIT_SPADES,
   SUIT_DIAMONDS,
@@ -18,9 +18,9 @@ import {
   getJokerCallCard,
   formatCardText,
   createCardElement,
-} from './ui/cards-svg.js?v=20261228a';
-import { GuideController, renderCardTracker } from './ui/guide.js?v=20261228a';
-import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261228a';
+} from './ui/cards-svg.js?v=20261228b';
+import { GuideController, renderCardTracker } from './ui/guide.js?v=20261228b';
+import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261228b';
 
 const STORAGE_KEY = 'mighty_prefs_v1';
 const SESSION_KEY = 'mighty_session_v1';
@@ -48,7 +48,7 @@ const PACE_MS = {
 // ==================== WASM WORKER RPC CLIENT ====================
 class WasmEngineClient {
   constructor() {
-    this.worker = new Worker('./js/wasm-worker.js?v=20261228a');
+    this.worker = new Worker('./js/wasm-worker.js?v=20261228b');
     this.nextId = 1;
     this.pending = new Map();
     this.fatalError = null;
@@ -849,10 +849,31 @@ class MightyApp {
     }
   }
 
-  getCoachTurnKey() {
+  getCoachStateSignature() {
     const s = this.state;
     if (!s) return '';
-    return `${s.roundNumber}:${s.phase}:${s.trickNumber}:${(s.currentTrick || []).length}:${(s.hands?.[0] || []).length}:${(s.bidHistory || []).length}:${this.prefs.lang}`;
+    const hand = [...(s.hands?.[0] || [])].sort((a, b) => a - b).join(',');
+    const cur = (s.currentTrick || []).map((p) => `${p.player}:${p.card}`).join(',');
+    const done = (s.completedTricks || []).map((tr) => (tr.plays || []).map((p) => p.card).join('.')).join('/');
+    const bids = (s.bidHistory || []).map((b) => `${b.player}:${b.type}:${b.amount || 0}:${b.suit ?? -1}`).join(',');
+    const kitty = (s.discardedKitty || []).join(',');
+    const rules = `${s.rules?.minSuitedBid || 13}:${s.rules?.noFirstTrickMighty ? 1 : 0}`;
+    const fr = s.friendSpec ? `${s.friendSpec.type}:${s.friendSpec.card ?? -1}:${s.friendRevealed ? s.friendPlayer : -1}` : '';
+    return `m|${s.roundNumber}|${s.dealer}|${s.phase}|${s.giruda}|${s.contract}|${s.declarer}|${fr}|${rules}|${s.trickNumber}|${hand}|${kitty}|${bids}|${cur}|${done}`;
+  }
+
+  hashCoachSeed(sig) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < sig.length; i++) {
+      h ^= sig.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h === 0 ? 1 : h;
+  }
+
+  getCoachTurnKey() {
+    const sig = this.getCoachStateSignature();
+    return sig ? `${sig}|${this.prefs.lang}` : '';
   }
 
   maybeAutoCoach() {
@@ -1535,9 +1556,69 @@ class MightyApp {
   }
 
   // ==================== AI COACH ====================
+  renderCoachDecision(dec, { silent = false } = {}) {
+    const L = this.prefs.lang;
+    let text = '';
+    let winPct = -1;
+    this.coachHighlightCards.clear();
+
+    if (dec.phase === 'bidding' && dec.bid) {
+      text = t(L, dec.bid.reasonKey, dec.bid.reasonParams || {});
+      if (dec.bid.action.type === 'bid' && !this.humanTouchedPhaseInput && !this.tutorialMode) {
+        this.bidSuit = dec.bid.action.suit ?? SUIT_SPADES;
+        this.bidAmt = dec.bid.action.amount;
+        this.renderPhasePanel();
+      }
+    } else if (dec.phase === 'kitty' && dec.kitty) {
+      const kKey =
+        dec.kitty.reasonKey === 'coach_kitty_bank' && dec.kitty.bankedPoints === 1
+          ? 'coach_kitty_bank_one'
+          : dec.kitty.reasonKey;
+      text = t(L, kKey, dec.kitty.reasonParams || {});
+      for (const c of dec.kitty.discards) this.coachHighlightCards.add(c);
+      this.renderPlayerHand();
+    } else if (dec.phase === 'friend' && dec.friend) {
+      text = t(L, dec.friend.reasonKey, dec.friend.reasonParams || {});
+      if (!this.humanTouchedPhaseInput) {
+        this.friendSelection = { ...dec.friend.spec };
+        this.renderPhasePanel();
+      }
+    } else if (dec.phase === 'playing' && dec.play) {
+      const playParams = { ...(dec.play.reasonParams || {}) };
+      if (playParams.card === undefined && dec.play.move.card >= 0) {
+        playParams.card = dec.play.move.card;
+      }
+      text = t(L, dec.play.reasonKey, playParams);
+      if (dec.play.move.card >= 0) this.coachHighlightCards.add(dec.play.move.card);
+      winPct = dec.play.winRatePct;
+      this.renderPlayerHand();
+    }
+
+    document.getElementById('coach-title').textContent = t(L, 'coachTitle');
+    document.getElementById('coach-body').textContent = text;
+    const wrEl = document.getElementById('coach-winrate');
+    if (winPct >= 0) {
+      wrEl.textContent = t(L, 'coachWinChance', { pct: winPct });
+      wrEl.classList.remove('hidden');
+    } else {
+      wrEl.classList.add('hidden');
+    }
+    document.getElementById('coach-popover').classList.remove('hidden');
+    if (!silent) sound.bidClick();
+  }
+
   async requestCoachHint({ silent = false, turnKey = null } = {}) {
     if (!this.state || this.state.currentPlayer !== 0 || this.botBusy || this.trickFreeze || this.redealPending) return;
+    const sig = this.getCoachStateSignature();
     const key = turnKey || this.getCoachTurnKey();
+    if (!sig || !key) return;
+
+    if (this.coachCacheSig === sig && this.coachCacheDecision) {
+      this.coachTurnKey = key;
+      this.renderCoachDecision(this.coachCacheDecision, { silent });
+      return;
+    }
+
     const tok = this.runToken;
     const reqId = ++this.coachRequestId;
     this.coachPending = true;
@@ -1549,57 +1630,13 @@ class MightyApp {
         state: this.state,
         player: 0,
         difficulty: 'master',
+        seed: this.hashCoachSeed(sig),
       });
       if (reqId !== this.coachRequestId || tok !== this.runToken || !this.prefs.coachOn || this.getCoachTurnKey() !== key) return;
       const dec = resp.decision;
-      const L = this.prefs.lang;
-      let text = '';
-      let winPct = -1;
-      this.coachHighlightCards.clear();
-
-      if (dec.phase === 'bidding' && dec.bid) {
-        text = t(L, dec.bid.reasonKey, dec.bid.reasonParams || {});
-        if (dec.bid.action.type === 'bid' && !this.humanTouchedPhaseInput && !this.tutorialMode) {
-          this.bidSuit = dec.bid.action.suit ?? SUIT_SPADES;
-          this.bidAmt = dec.bid.action.amount;
-          this.renderPhasePanel();
-        }
-      } else if (dec.phase === 'kitty' && dec.kitty) {
-        const kKey =
-          dec.kitty.reasonKey === 'coach_kitty_bank' && dec.kitty.bankedPoints === 1
-            ? 'coach_kitty_bank_one'
-            : dec.kitty.reasonKey;
-        text = t(L, kKey, dec.kitty.reasonParams || {});
-        for (const c of dec.kitty.discards) this.coachHighlightCards.add(c);
-        this.renderPlayerHand();
-      } else if (dec.phase === 'friend' && dec.friend) {
-        text = t(L, dec.friend.reasonKey, dec.friend.reasonParams || {});
-        if (!this.humanTouchedPhaseInput) {
-          this.friendSelection = { ...dec.friend.spec };
-          this.renderPhasePanel();
-        }
-      } else if (dec.phase === 'playing' && dec.play) {
-        const playParams = { ...(dec.play.reasonParams || {}) };
-        if (playParams.card === undefined && dec.play.move.card >= 0) {
-          playParams.card = dec.play.move.card;
-        }
-        text = t(L, dec.play.reasonKey, playParams);
-        if (dec.play.move.card >= 0) this.coachHighlightCards.add(dec.play.move.card);
-        winPct = dec.play.winRatePct;
-        this.renderPlayerHand();
-      }
-
-      document.getElementById('coach-title').textContent = t(L, 'coachTitle');
-      document.getElementById('coach-body').textContent = text;
-      const wrEl = document.getElementById('coach-winrate');
-      if (winPct >= 0) {
-        wrEl.textContent = t(L, 'coachWinChance', { pct: winPct });
-        wrEl.classList.remove('hidden');
-      } else {
-        wrEl.classList.add('hidden');
-      }
-      document.getElementById('coach-popover').classList.remove('hidden');
-      if (!silent) sound.bidClick();
+      this.coachCacheSig = sig;
+      this.coachCacheDecision = dec;
+      this.renderCoachDecision(dec, { silent });
     } finally {
       if (reqId === this.coachRequestId) {
         this.coachPending = false;
