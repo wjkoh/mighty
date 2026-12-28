@@ -6,7 +6,7 @@
 //
 // Usage:
 //   node e2e/play_e2e.mjs                        # spins up ephemeral HTTP server on ./web
-//   node e2e/play_e2e.mjs --url https://wjkoh.com/mighty/
+//   node e2e/play_e2e.mjs --url https://mighty.wjkoh.com/
 //   node e2e/play_e2e.mjs --shots /tmp/mighty-e2e-shots
 
 import { spawn } from 'node:child_process';
