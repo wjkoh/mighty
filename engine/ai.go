@@ -305,7 +305,7 @@ func ChooseBidActionWithLevel(state *State, player int, diff Difficulty, aiLevel
 	bestBidAmt := 0
 
 	for _, suit := range AllContractSuits {
-		minNeed := MinBidForSuit(suit, state.HighestBid)
+		minNeed := MinBidForSuitWithRules(suit, state.HighestBid, state.Rules)
 		if minNeed == 0 {
 			continue
 		}
@@ -345,7 +345,7 @@ func ChooseBidActionWithLevel(state *State, player int, diff Difficulty, aiLevel
 		}
 	}
 
-	if bestEval != nil && IsValidBid(bestBidAmt, bestEval.Suit, state.HighestBid) {
+	if bestEval != nil && IsValidBidWithRules(bestBidAmt, bestEval.Suit, state.HighestBid, state.Rules) {
 		key := "coach_bid_suit"
 		if bestEval.Suit == SuitNoTrump {
 			key = "coach_bid_nt"

@@ -12,20 +12,21 @@ import (
 )
 
 type apiRequest struct {
-	Op         string            `json:"op"`
-	State      *engine.State     `json:"state,omitempty"`
-	Dealer     int               `json:"dealer,omitempty"`
-	RoundNum   int               `json:"roundNumber,omitempty"`
-	Cumulative [5]int            `json:"cumulativeScores,omitempty"`
-	Seed       uint64            `json:"seed,omitempty"`
-	Player     int               `json:"player,omitempty"`
-	Difficulty engine.Difficulty `json:"difficulty,omitempty"`
-	AILevel    *int              `json:"aiLevel,omitempty"`
-	Bid        engine.BidAction  `json:"bid,omitempty"`
-	Discards   []engine.Card     `json:"discards,omitempty"`
-	NewGiruda  engine.Suit       `json:"newGiruda,omitempty"`
-	Friend     engine.FriendSpec `json:"friend,omitempty"`
-	Move       engine.PlayMove   `json:"move,omitempty"`
+	Op         string             `json:"op"`
+	State      *engine.State      `json:"state,omitempty"`
+	Dealer     int                `json:"dealer,omitempty"`
+	RoundNum   int                `json:"roundNumber,omitempty"`
+	Cumulative [5]int             `json:"cumulativeScores,omitempty"`
+	Rules      engine.RuleOptions `json:"rules,omitempty"`
+	Seed       uint64             `json:"seed,omitempty"`
+	Player     int                `json:"player,omitempty"`
+	Difficulty engine.Difficulty  `json:"difficulty,omitempty"`
+	AILevel    *int               `json:"aiLevel,omitempty"`
+	Bid        engine.BidAction   `json:"bid,omitempty"`
+	Discards   []engine.Card      `json:"discards,omitempty"`
+	NewGiruda  engine.Suit        `json:"newGiruda,omitempty"`
+	Friend     engine.FriendSpec  `json:"friend,omitempty"`
+	Move       engine.PlayMove    `json:"move,omitempty"`
 }
 
 type apiResponse struct {
@@ -66,7 +67,7 @@ func handleCall(_ js.Value, args []js.Value) (out any) {
 		if rn <= 0 {
 			rn = 1
 		}
-		st := engine.NewRound(req.Dealer, rn, req.Cumulative, rng, nil)
+		st := engine.NewRoundWithRules(req.Dealer, rn, req.Cumulative, rng, nil, req.Rules)
 		return encodeStateResp(st, "")
 
 	case "newTutorial":

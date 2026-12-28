@@ -13,8 +13,8 @@ import {
   getJokerCallCard,
   isPointCard,
   createCardElement,
-} from './cards-svg.js?v=20261227v';
-import { SUIT_NAMES, t } from '../i18n.js?v=20261227v';
+} from './cards-svg.js?v=20261227w';
+import { SUIT_NAMES, t } from '../i18n.js?v=20261227w';
 
 const GUIDE_TABS = {
   en: [
@@ -348,7 +348,7 @@ export class GuideController {
           <li><strong>주공 경매:</strong> 기루다 최소 13점, 노기루다 최소 12점부터 경쟁합니다. 서열은 <code>12 NT &lt; 13 무늬 &lt; 13 NT &lt; 14 무늬 …</code> 순이며, 한 번 패스하면 경매에서 빠집니다.</li>
           <li><strong>바닥패 교환과 기루다 변경:</strong> 주공이 바닥패 3장을 흡수한 뒤 3장을 비공개로 버립니다. <strong>버린 점수 카드도 여당 점수로 들어갑니다.</strong> 다른 무늬로 기루다를 바꾸면 공약이 +2(노기루다는 +1) 올라갑니다.</li>
           <li><strong>프렌드 지목:</strong> 주공이 특정 카드(보통 마이티, 조커, 기루다 A), 초구 프렌드, 또는 노프렌드(1 대 4, ×2)를 선언합니다.</li>
-          <li><strong>10트릭 플레이와 정산:</strong> 주공이 초구(기루다 선공 불가)를 내며 시작합니다. 매 트릭 승자가 다음 선공을 잡고, 10트릭 후 제로섬으로 점수를 정산합니다.</li>
+          <li><strong>10트릭 플레이와 정산:</strong> 주공이 초구(기루다 선공 불가)를 내며 시작합니다. 매 트릭 승자가 다음 선공을 잡고, 10트릭 후 제로섬으로 점수를 정산합니다. 설정에서 클럽 하우스 룰(<strong>최소 공약 14</strong>, <strong>초구 마이티 금지</strong>)도 켜고 끌 수 있습니다.</li>
         </ol>
         <h3>제로섬 점수 공식</h3>
         <div class="guide-grid-2">
@@ -369,7 +369,7 @@ export class GuideController {
           <li><strong>Auction:</strong> Bid a Giruda suit (min 13) or No-Giruda (min 12). Bids ascend strictly: <code>12 NT &lt; 13 suited &lt; 13 NT &lt; 14 suited …</code>. Passing exits the auction.</li>
           <li><strong>Kitty Exchange & Giruda Switch:</strong> Declarer takes the 3 Kitty cards and buries 3 face-down. <strong>Buried point cards count for Declarer.</strong> Switching to another suit adds +2 to the bid (+1 to switch to No-Giruda).</li>
           <li><strong>Call a Friend:</strong> Name a card (usually Mighty, Joker, or Giruda Ace), Trick 1 Winner, or No Friend (solo 1 vs. 4 for ×2).</li>
-          <li><strong>10 Tricks & Zero-Sum Scoring:</strong> Declarer leads Trick 1 without Giruda. Each trick winner leads next, and zero-sum scores settle after Trick 10.</li>
+          <li><strong>10 Tricks & Zero-Sum Scoring:</strong> Declarer leads Trick 1 without Giruda. Each trick winner leads next, and zero-sum scores settle after Trick 10. Optional club house rules (<strong>14-Min Bid</strong> and <strong>No Trick 1 Mighty</strong>) are available in Settings.</li>
         </ol>
         <h3>Zero-Sum Scoring</h3>
         <div class="guide-grid-2">

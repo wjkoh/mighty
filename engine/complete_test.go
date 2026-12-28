@@ -303,3 +303,70 @@ func TestBeliefVoidsAndDeterminizationConservation(t *testing.T) {
 		t.Fatalf("expected 53 total cards in determinized world, got %d", count)
 	}
 }
+
+func TestHouseRuleOptions(t *testing.T) {
+	rng := rand.New(rand.NewPCG(707, 808))
+
+	// 1. 14-Min Bid house rule: blocks 13 suited and 12 NT, allows 13 NT and 14 suited.
+	rules14 := RuleOptions{MinSuitedBid: 14}
+	st := NewRoundWithRules(4, 1, [5]int{}, rng, nil, rules14)
+	if _, _, err := ApplyBid(st, 0, BidAction{Type: "bid", Amount: 13, Suit: SuitHearts}); err == nil {
+		t.Fatalf("14-min house rule must reject 13♥")
+	}
+	if _, _, err := ApplyBid(st, 0, BidAction{Type: "bid", Amount: 12, Suit: SuitNoTrump}); err == nil {
+		t.Fatalf("14-min house rule must reject 12 NT")
+	}
+	stNT, _, err := ApplyBid(st, 0, BidAction{Type: "bid", Amount: 13, Suit: SuitNoTrump})
+	if err != nil {
+		t.Fatalf("14-min house rule must allow 13 NT, got err: %v", err)
+	}
+	if _, _, err := ApplyBid(stNT, 1, BidAction{Type: "bid", Amount: 14, Suit: SuitSpades}); err != nil {
+		t.Fatalf("14-min house rule must allow 14♠ over 13 NT, got err: %v", err)
+	}
+
+	// ScoreRound uses 14 as minBase under 14-min rule (making 14 exact -> baseUnit = 1, not 3).
+	stScore := &State{
+		Rules:        rules14,
+		Declarer:     0,
+		FriendPlayer: 1,
+		Contract:     14,
+		Giruda:       SuitHearts,
+		FriendSpec:   &FriendSpec{Type: FriendTypeCard, Card: CardAS},
+	}
+	for i := 0; i < 14; i++ {
+		stScore.CapturedPointCards[0] = append(stScore.CapturedPointCards[0], MakeCard(SuitSpades, RankA))
+	}
+	res14 := ScoreRound(stScore)
+	if !res14.RulingWon || res14.BaseUnit != 1 {
+		t.Fatalf("expected BaseUnit=1 for making exact 14 under 14-min rule, got won=%v base=%d", res14.RulingWon, res14.BaseUnit)
+	}
+
+	// 2. No Trick 1 Mighty house rule: blocks Mighty lead on Trick 1 with reason "first_trick_no_mighty".
+	stNoM := &State{
+		Phase:         PhasePlaying,
+		Rules:         RuleOptions{NoFirstTrickMighty: true},
+		CurrentPlayer: 0,
+		Declarer:      0,
+		Giruda:        SuitHearts,
+		TrickNumber:   1,
+		TrickLeader:   0,
+		CurrentTrick:  []TrickPlay{},
+	}
+	stNoM.Hands[0] = []Card{CardAS, MakeCard(SuitHearts, RankA), MakeCard(SuitClubs, Rank7)}
+	leg := AnalyzeHandLegality(stNoM, 0)
+	if leg.Reasons[CardAS] != "first_trick_no_mighty" {
+		t.Fatalf("expected first_trick_no_mighty reason for A♠ on Trick 1, got %q", leg.Reasons[CardAS])
+	}
+	if leg.Reasons[MakeCard(SuitHearts, RankA)] != "first_trick_no_giruda" {
+		t.Fatalf("expected first_trick_no_giruda reason for A♥ on Trick 1, got %q", leg.Reasons[MakeCard(SuitHearts, RankA)])
+	}
+	if len(leg.LegalCards) != 1 || leg.LegalCards[0] != MakeCard(SuitClubs, Rank7) {
+		t.Fatalf("expected only 7♣ legal on Trick 1, got %v", leg.LegalCards)
+	}
+	// On Trick 2, Mighty lead is legal again even with NoFirstTrickMighty enabled.
+	stNoM.TrickNumber = 2
+	leg2 := AnalyzeHandLegality(stNoM, 0)
+	if len(leg2.LegalCards) != 3 {
+		t.Fatalf("expected all 3 cards legal on Trick 2, got %v", leg2.LegalCards)
+	}
+}

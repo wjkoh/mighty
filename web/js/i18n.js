@@ -1,5 +1,5 @@
 // Mighty — English (default) & Korean (한국어) Localization Dictionary
-import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261227v';
+import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261227w';
 
 export const SUIT_NAMES = {
   en: ['Spades', 'Diamonds', 'Hearts', 'Clubs', 'No-Giruda'],
@@ -93,7 +93,7 @@ export const STRINGS = {
     // Bidding Panel
     bidPanelTitle: 'Auction',
     bidCurrentHighest: 'Current Bid',
-    bidNoneYet: 'No bids yet. Min 13 suited or 12 No-Giruda.',
+    bidNoneYet: 'No bids yet. Min {min} suited or {nt} No-Giruda.',
     bidChooseSuit: 'Giruda (Trump Suit)',
     bidChooseAmt: 'Target Points (of 20)',
     bidBtnSubmit: 'Bid {amount} {suit}',
@@ -151,7 +151,7 @@ export const STRINGS = {
     bannerTrickWonZero: '{name} won Trick {n}',
 
     // Contextual bottom hint strip
-    hintYourTurnBid: 'Your bid · 13–20 suited, 12+ NT, or Pass',
+    hintYourTurnBid: 'Your bid · {min}–20 suited, {nt}+ NT, or Pass',
     hintYourTurnKitty: 'Pick 3 cards to bury · Buried points count',
     hintYourTurnFriend: 'Call a missing power card as your secret ally',
     hintTrick1Lead: 'Trick 1 · No {giruda} lead · Joker has 0 power',
@@ -168,6 +168,7 @@ export const STRINGS = {
 
     // Illegal Card Tooltip Reasons
     reason_first_trick_no_giruda: 'No Giruda lead on Trick 1.',
+    reason_first_trick_no_mighty: 'House rule: no Mighty lead on Trick 1.',
     reason_joker_call_must_play_joker: 'Joker Call: play Joker or Mighty.',
     reason_must_follow_suit: 'Follow led suit, Mighty, or Joker.',
 
@@ -208,6 +209,8 @@ export const STRINGS = {
     settingSound: 'Sound Effects',
     musicCredit: 'Music: Scott Joplin, Erik Satie & Claude Debussy (Public Domain)',
     settingSpeed: 'Bot Pace',
+    settingMinBid: 'Min Bid',
+    settingNoT1Mighty: 'No Trick 1 Mighty',
     speedRelaxed: 'Relaxed',
     speedNormal: 'Normal',
     speedBrisk: 'Brisk',
@@ -352,7 +355,7 @@ export const STRINGS = {
     // Bidding Panel
     bidPanelTitle: '주공 경매',
     bidCurrentHighest: '현재 최고 공약',
-    bidNoneYet: '아직 공약 없음 · 기루다 13 이상, 노기루다 12 이상',
+    bidNoneYet: '아직 공약 없음 · 기루다 {min} 이상, 노기루다 {nt} 이상',
     bidChooseSuit: '기루다 선택',
     bidChooseAmt: '목표 점수 (20점 만점)',
     bidBtnSubmit: '{amount} {suit} 공약',
@@ -410,7 +413,7 @@ export const STRINGS = {
     bannerTrickWonZero: '{name}, {n}트릭 획득',
 
     // Contextual bottom hint strip
-    hintYourTurnBid: '내 차례 · 기루다 13~20, 노기루다 12 이상 또는 패스',
+    hintYourTurnBid: '내 차례 · 기루다 {min}~20, 노기루다 {nt} 이상 또는 패스',
     hintYourTurnKitty: '버릴 카드 3장 선택 · 버린 점수도 주공 점수',
     hintYourTurnFriend: '내게 없는 강한 카드를 프렌드로 지목',
     hintTrick1Lead: '1트릭(초구) 선공 · {giruda} 불가 · 조커 힘 0',
@@ -427,6 +430,7 @@ export const STRINGS = {
 
     // Illegal Card Tooltip Reasons
     reason_first_trick_no_giruda: '초구에는 기루다로 선공할 수 없습니다.',
+    reason_first_trick_no_mighty: '하우스 룰: 초구에는 마이티로 선공할 수 없습니다.',
     reason_joker_call_must_play_joker: '조커콜: 조커나 마이티만 낼 수 있습니다.',
     reason_must_follow_suit: '선공 무늬, 마이티, 조커만 낼 수 있습니다.',
 
@@ -467,6 +471,8 @@ export const STRINGS = {
     settingSound: '효과음',
     musicCredit: '배경음악: 조플린 · 사티 · 드뷔시 (퍼블릭 도메인)',
     settingSpeed: '봇 속도',
+    settingMinBid: '최소 공약',
+    settingNoT1Mighty: '초구 마이티 금지',
     speedRelaxed: '느리게',
     speedNormal: '보통',
     speedBrisk: '빠르게',

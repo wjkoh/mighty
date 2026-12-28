@@ -1,8 +1,8 @@
 // Mighty (마이티) — Main Game Controller (Go WASM Worker + WebGL2 + SVG Cards + Bilingual Guide)
 
-import { TableGL } from './webgl/table-gl.js?v=20261227v';
-import { sound } from './audio/sound.js?v=20261227v';
-import { bgm } from './audio/bgm.js?v=20261227v';
+import { TableGL } from './webgl/table-gl.js?v=20261227w';
+import { sound } from './audio/sound.js?v=20261227w';
+import { bgm } from './audio/bgm.js?v=20261227w';
 import {
   SUIT_SPADES,
   SUIT_DIAMONDS,
@@ -18,9 +18,9 @@ import {
   getJokerCallCard,
   formatCardText,
   createCardElement,
-} from './ui/cards-svg.js?v=20261227v';
-import { GuideController, renderCardTracker } from './ui/guide.js?v=20261227v';
-import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227v';
+} from './ui/cards-svg.js?v=20261227w';
+import { GuideController, renderCardTracker } from './ui/guide.js?v=20261227w';
+import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261227w';
 
 const STORAGE_KEY = 'mighty_prefs_v1';
 const SESSION_KEY = 'mighty_session_v1';
@@ -48,7 +48,7 @@ const PACE_MS = {
 // ==================== WASM WORKER RPC CLIENT ====================
 class WasmEngineClient {
   constructor() {
-    this.worker = new Worker('./js/wasm-worker.js?v=20261227v');
+    this.worker = new Worker('./js/wasm-worker.js?v=20261227w');
     this.nextId = 1;
     this.pending = new Map();
     this.fatalError = null;
@@ -217,6 +217,8 @@ class MightyApp {
       bgmOn: true,
       soundOn: true,
       speed: 'normal',
+      minSuitedBid: 13,
+      noFirstTrickMighty: false,
       hasVisited: false,
       cumulativeScores: [0, 0, 0, 0, 0],
       roundNumber: 1,
@@ -451,6 +453,36 @@ class MightyApp {
         this.applyPrefsToUI();
       });
     });
+    document.querySelectorAll('#settings-minbid-seg button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = Number(btn.dataset.minbid) === 14 ? 14 : 13;
+        this.prefs.minSuitedBid = val;
+        this.savePrefs();
+        if (this.state && !this.tutorialMode && this.state.phase === 'bidding' && !this.state.highestBid) {
+          this.state.rules = { ...(this.state.rules || {}), minSuitedBid: val };
+          this.initBidDefaults();
+          this.saveSession();
+          this.render();
+        }
+        this.applyPrefsToUI();
+      });
+    });
+    document.getElementById('chk-no-t1-mighty').addEventListener('change', async (e) => {
+      this.prefs.noFirstTrickMighty = e.target.checked;
+      this.savePrefs();
+      if (this.state && !this.tutorialMode && (this.state.phase !== 'playing' || (this.state.trickNumber === 1 && (this.state.currentTrick || []).length === 0))) {
+        this.state.rules = { ...(this.state.rules || {}), noFirstTrickMighty: !!e.target.checked };
+        this.saveSession();
+        const resp = await this.engine.call({ op: 'analyzeHuman', state: this.state });
+        if (resp?.ok) {
+          this.legal = resp.legal || this.legal;
+          this.progress = resp.progress || this.progress;
+          this.dealMissEligible = !!resp.dealMissEligible;
+        }
+        this.render();
+      }
+      this.applyPrefsToUI();
+    });
     document.getElementById('chk-four-color').addEventListener('change', (e) => {
       this.prefs.fourColor = e.target.checked;
       this.savePrefs();
@@ -670,6 +702,8 @@ class MightyApp {
     document.getElementById('s-diff-lbl').textContent = t(L, 'settingDifficulty');
     document.getElementById('s-lang-lbl').textContent = t(L, 'settingLanguage');
     document.getElementById('s-speed-lbl').textContent = t(L, 'settingSpeed');
+    document.getElementById('s-minbid-lbl').textContent = t(L, 'settingMinBid');
+    document.getElementById('s-no-t1-mighty-lbl').textContent = t(L, 'settingNoT1Mighty');
     document.getElementById('s-4c-lbl').textContent = t(L, 'settingFourColor');
     document.getElementById('s-badges-lbl').textContent = t(L, 'settingBadges');
     document.getElementById('s-coach-lbl').textContent = t(L, 'settingCoach');
@@ -705,6 +739,11 @@ class MightyApp {
       b.textContent = speedNames[b.dataset.speed];
       b.classList.toggle('active', b.dataset.speed === this.prefs.speed);
     });
+    const minBidPref = this.prefs.minSuitedBid === 14 ? 14 : 13;
+    document.querySelectorAll('#settings-minbid-seg button').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.minbid) === minBidPref);
+    });
+    document.getElementById('chk-no-t1-mighty').checked = !!this.prefs.noFirstTrickMighty;
     document.querySelectorAll('#settings-lang-seg button').forEach((b) => {
       b.classList.toggle('active', b.dataset.lang === L);
     });
@@ -872,6 +911,10 @@ class MightyApp {
       dealer: this.prefs.dealer,
       roundNumber: this.prefs.roundNumber,
       cumulativeScores: this.prefs.cumulativeScores,
+      rules: {
+        minSuitedBid: this.prefs.minSuitedBid === 14 ? 14 : 13,
+        noFirstTrickMighty: !!this.prefs.noFirstTrickMighty,
+      },
     });
     this.ingestResponse(resp);
     this.initBidDefaults();
@@ -977,8 +1020,13 @@ class MightyApp {
     this.bidAmt = minAmt || 13;
   }
 
+  getStateMinSuitedBid() {
+    return this.state?.rules?.minSuitedBid === 14 ? 14 : 13;
+  }
+
   minBidForSuit(suit, hb) {
-    const minAmt = suit === SUIT_NO_TRUMP ? 12 : 13;
+    const minSuited = this.getStateMinSuitedBid();
+    const minAmt = suit === SUIT_NO_TRUMP ? minSuited - 1 : minSuited;
     if (!hb) return minAmt;
     const curRank = hb.suit === SUIT_NO_TRUMP ? hb.amount * 2 : hb.amount * 2 - 1;
     for (let a = minAmt; a <= 20; a++) {
@@ -2473,9 +2521,10 @@ class MightyApp {
     if (s.phase === 'bidding') {
       panel.classList.remove('hidden');
       const hb = s.highestBid;
+      const minSuited = this.getStateMinSuitedBid();
       const highestHtml = hb
         ? `<span>${t(L, 'bidCurrentHighest')}</span><strong>${BOT_NAMES[L][hb.player]} · ${hb.amount} ${SUIT_SYMBOLS[hb.suit]} ${SUIT_NAMES[L][hb.suit]}</strong>`
-        : `<span>${t(L, 'bidNoneYet')}</span>`;
+        : `<span>${t(L, 'bidNoneYet', { min: minSuited, nt: minSuited - 1 })}</span>`;
 
       if (s.currentPlayer !== 0) {
         panel.innerHTML = `
@@ -2500,7 +2549,7 @@ class MightyApp {
 
       const minForChosen = this.minBidForSuit(this.bidSuit, hb);
       if (minForChosen !== null && this.bidAmt < minForChosen) this.bidAmt = minForChosen;
-      const minNum = this.bidSuit === SUIT_NO_TRUMP ? 12 : 13;
+      const minNum = this.bidSuit === SUIT_NO_TRUMP ? minSuited - 1 : minSuited;
       const amtBtns = [];
       for (let a = minNum; a <= 20; a++) {
         const disabled = minForChosen === null || a < minForChosen;
@@ -2863,7 +2912,8 @@ class MightyApp {
     } else if (s.currentPlayer > 0 && s.phase !== 'round_end') {
       msg = t(L, 'hintBotThinking', { name: BOT_NAMES[L][s.currentPlayer] });
     } else if (s.phase === 'bidding') {
-      msg = t(L, 'hintYourTurnBid');
+      const minSuited = this.getStateMinSuitedBid();
+      msg = t(L, 'hintYourTurnBid', { min: minSuited, nt: minSuited - 1 });
     } else if (s.phase === 'kitty') {
       msg = t(L, 'hintYourTurnKitty');
     } else if (s.phase === 'friend') {

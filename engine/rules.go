@@ -135,15 +135,36 @@ type DealMissEvent struct {
 	Hand   []Card `json:"hand"`
 }
 
+// RuleOptions configures optional Korean Mighty club house rules.
+// Zero values represent the canonical standard rules (MinSuitedBid 13 / NT 12, Trick 1 Mighty lead allowed).
+type RuleOptions struct {
+	MinSuitedBid       int  `json:"minSuitedBid,omitempty"`       // 13 (default) or 14 (classic club)
+	NoFirstTrickMighty bool `json:"noFirstTrickMighty,omitempty"` // true bans leading Mighty on Trick 1
+}
+
+// EffectiveMinSuitedBid normalizes RuleOptions.MinSuitedBid to 13 (default) or 14.
+func EffectiveMinSuitedBid(rules RuleOptions) int {
+	if rules.MinSuitedBid == 14 {
+		return 14
+	}
+	return MinSuitedBid
+}
+
+// EffectiveMinNTBid returns the minimum No-Giruda opening bid (12 for 13-min, 13 for 14-min).
+func EffectiveMinNTBid(rules RuleOptions) int {
+	return EffectiveMinSuitedBid(rules) - 1
+}
+
 // State holds the complete immutable-style state of one Mighty round.
 type State struct {
-	RoundNumber      int       `json:"roundNumber"`
-	Dealer           int       `json:"dealer"`
-	CumulativeScores [5]int    `json:"cumulativeScores"`
-	Phase            Phase     `json:"phase"`
-	Hands            [5][]Card `json:"hands"`
-	Kitty            []Card    `json:"kitty"`
-	DiscardedKitty   []Card    `json:"discardedKitty"`
+	RoundNumber      int         `json:"roundNumber"`
+	Dealer           int         `json:"dealer"`
+	CumulativeScores [5]int      `json:"cumulativeScores"`
+	Rules            RuleOptions `json:"rules,omitempty"`
+	Phase            Phase       `json:"phase"`
+	Hands            [5][]Card   `json:"hands"`
+	Kitty            []Card      `json:"kitty"`
+	DiscardedKitty   []Card      `json:"discardedKitty"`
 
 	// Bidding state
 	CurrentPlayer int               `json:"currentPlayer"`
@@ -201,14 +222,19 @@ func BidRank(amount int, suit Suit) int {
 	return amount*2 - 1
 }
 
-// IsValidBid checks whether (amount, suit) legally opens or overbids current.
+// IsValidBid checks whether (amount, suit) legally opens or overbids current under standard rules.
 func IsValidBid(amount int, suit Suit, current *Bid) bool {
+	return IsValidBidWithRules(amount, suit, current, RuleOptions{})
+}
+
+// IsValidBidWithRules checks whether (amount, suit) legally opens or overbids current under rules.
+func IsValidBidWithRules(amount int, suit Suit, current *Bid, rules RuleOptions) bool {
 	if suit < SuitSpades || suit > SuitNoTrump {
 		return false
 	}
-	minAmt := MinSuitedBid
+	minAmt := EffectiveMinSuitedBid(rules)
 	if suit == SuitNoTrump {
-		minAmt = MinNTBid
+		minAmt = EffectiveMinNTBid(rules)
 	}
 	if amount < minAmt || amount > MaxBid {
 		return false
@@ -219,11 +245,16 @@ func IsValidBid(amount int, suit Suit, current *Bid) bool {
 	return BidRank(amount, suit) > BidRank(current.Amount, current.Suit)
 }
 
-// MinBidForSuit returns the minimum legal bid amount for suit over current, or 0 if none exists.
+// MinBidForSuit returns the minimum legal bid amount for suit over current under standard rules, or 0 if none exists.
 func MinBidForSuit(suit Suit, current *Bid) int {
-	minAmt := MinSuitedBid
+	return MinBidForSuitWithRules(suit, current, RuleOptions{})
+}
+
+// MinBidForSuitWithRules returns the minimum legal bid amount for suit over current under rules, or 0 if none exists.
+func MinBidForSuitWithRules(suit Suit, current *Bid, rules RuleOptions) int {
+	minAmt := EffectiveMinSuitedBid(rules)
 	if suit == SuitNoTrump {
-		minAmt = MinNTBid
+		minAmt = EffectiveMinNTBid(rules)
 	}
 	if current == nil {
 		return minAmt
@@ -285,8 +316,13 @@ func CanChangeGiruda(origAmount int, origSuit, newSuit Suit) bool {
 	return origAmount <= MaxBid-2
 }
 
-// NewRound deals a new 5-player Mighty round using rng (or customDeck if len == 53).
+// NewRound deals a new 5-player Mighty round using canonical standard rules.
 func NewRound(dealer, roundNumber int, cumulative [5]int, rng *rand.Rand, customDeck []Card) *State {
+	return NewRoundWithRules(dealer, roundNumber, cumulative, rng, customDeck, RuleOptions{})
+}
+
+// NewRoundWithRules deals a new 5-player Mighty round with optional club house rules.
+func NewRoundWithRules(dealer, roundNumber int, cumulative [5]int, rng *rand.Rand, customDeck []Card, rules RuleOptions) *State {
 	var deck []Card
 	if len(customDeck) == DeckSize {
 		deck = make([]Card, DeckSize)
@@ -295,11 +331,13 @@ func NewRound(dealer, roundNumber int, cumulative [5]int, rng *rand.Rand, custom
 		deck = ShuffleDeck(rng)
 	}
 
+	rules.MinSuitedBid = EffectiveMinSuitedBid(rules)
 	d := ((dealer % NumPlayers) + NumPlayers) % NumPlayers
 	s := &State{
 		RoundNumber:            roundNumber,
 		Dealer:                 d,
 		CumulativeScores:       cumulative,
+		Rules:                  rules,
 		Phase:                  PhaseBidding,
 		CurrentPlayer:          (d + 1) % NumPlayers,
 		Declarer:               -1,
@@ -428,7 +466,7 @@ func ApplyBid(state *State, player int, action BidAction) (*State, string, error
 
 	case "bid":
 		next.HasActedInBid[player] = true
-		if !IsValidBid(action.Amount, action.Suit, next.HighestBid) {
+		if !IsValidBidWithRules(action.Amount, action.Suit, next.HighestBid, next.Rules) {
 			return nil, "", fmt.Errorf("invalid bid %d/%d", action.Amount, action.Suit)
 		}
 		next.HighestBid = &Bid{Player: player, Amount: action.Amount, Suit: action.Suit}
@@ -639,22 +677,32 @@ func AnalyzeHandLegality(state *State, player int) LegalAnalysis {
 	isLeader := len(state.CurrentTrick) == 0
 
 	if isLeader {
-		if state.TrickNumber == 1 && giruda != SuitNoTrump {
-			hasNonGiruda := false
-			for _, c := range hand {
-				if c.IsJoker() || c == mighty || c.Suit() != giruda {
-					hasNonGiruda = true
-					break
+		if state.TrickNumber == 1 {
+			blockGiruda := giruda != SuitNoTrump
+			blockMighty := state.Rules.NoFirstTrickMighty
+			if blockGiruda || blockMighty {
+				hasUnblocked := false
+				for _, c := range hand {
+					isBlockedG := blockGiruda && !c.IsJoker() && c != mighty && c.Suit() == giruda
+					isBlockedM := blockMighty && c == mighty
+					if !isBlockedG && !isBlockedM {
+						hasUnblocked = true
+						break
+					}
+				}
+				if hasUnblocked {
+					for _, c := range hand {
+						if blockMighty && c == mighty {
+							res.Reasons[c] = "first_trick_no_mighty"
+						} else if blockGiruda && !c.IsJoker() && c != mighty && c.Suit() == giruda {
+							res.Reasons[c] = "first_trick_no_giruda"
+						} else {
+							res.LegalCards = append(res.LegalCards, c)
+						}
+					}
+					return res
 				}
 			}
-			for _, c := range hand {
-				if !c.IsJoker() && c != mighty && c.Suit() == giruda && hasNonGiruda {
-					res.Reasons[c] = "first_trick_no_giruda"
-				} else {
-					res.LegalCards = append(res.LegalCards, c)
-				}
-			}
-			return res
 		}
 		res.LegalCards = append(res.LegalCards, hand...)
 		return res
@@ -1078,9 +1126,9 @@ func ScoreRound(s *State) RoundResult {
 	isRun := rulingWon && rulingPts == TotalPoints
 	isBackRun := !rulingWon && rulingPts <= 9
 
-	minBase := MinSuitedBid
+	minBase := EffectiveMinSuitedBid(s.Rules)
 	if isNoGiruda {
-		minBase = MinNTBid
+		minBase = EffectiveMinNTBid(s.Rules)
 	}
 
 	var baseUnit int
