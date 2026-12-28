@@ -1,5 +1,5 @@
 // Mighty — English (default) & Korean (한국어) Localization Dictionary
-import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261228b';
+import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261228c';
 
 export const SUIT_NAMES = {
   en: ['Spades', 'Diamonds', 'Hearts', 'Clubs', 'No-Giruda'],
@@ -25,6 +25,7 @@ export const STRINGS = {
     btnCoach: 'AI Coach',
     btnQuickPlay: 'Play a Match',
     btnClose: 'Close',
+    btnBack: '← Back',
     btnCancel: 'Cancel',
 
     // Welcome modal
@@ -286,6 +287,7 @@ export const STRINGS = {
     btnCoach: 'AI 코치',
     btnQuickPlay: '바로 시작',
     btnClose: '닫기',
+    btnBack: '← 돌아가기',
     btnCancel: '취소',
 
     // Welcome modal

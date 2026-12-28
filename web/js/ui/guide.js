@@ -13,8 +13,8 @@ import {
   getJokerCallCard,
   isPointCard,
   createCardElement,
-} from './cards-svg.js?v=20261228b';
-import { SUIT_NAMES, t } from '../i18n.js?v=20261228b';
+} from './cards-svg.js?v=20261228c';
+import { SUIT_NAMES, t } from '../i18n.js?v=20261228c';
 
 const GUIDE_TABS = {
   en: [
@@ -34,7 +34,7 @@ const GUIDE_TABS = {
 };
 
 export class GuideController {
-  constructor(modalEl, bodyEl, tabsEl, { getLang, getFourColor, onStartTutorial, onClose }) {
+  constructor(modalEl, bodyEl, tabsEl, { getLang, getFourColor, onStartTutorial, onClose, onTabChange }) {
     this.modalEl = modalEl;
     this.bodyEl = bodyEl;
     this.tabsEl = tabsEl;
@@ -42,20 +42,23 @@ export class GuideController {
     this.getFourColor = getFourColor;
     this.onStartTutorial = onStartTutorial;
     this.onClose = onClose;
+    this.onTabChange = onTabChange;
     this.activeTab = 'basics';
     this.simGiruda = SUIT_HEARTS;
   }
 
   open(tab = 'basics') {
-    this.activeTab = tab;
+    const valid = GUIDE_TABS.en.some((x) => x.id === tab) ? tab : 'basics';
+    this.activeTab = valid;
     this.render();
     this.modalEl.classList.add('open');
+    this.modalEl.scrollTop = 0;
   }
 
-  close() {
+  close({ silent = false } = {}) {
     const wasOpen = this.modalEl.classList.contains('open');
     this.modalEl.classList.remove('open');
-    if (wasOpen && this.onClose) this.onClose();
+    if (wasOpen && !silent && this.onClose) this.onClose();
   }
 
   isOpen() {
@@ -78,6 +81,8 @@ export class GuideController {
       btn.addEventListener('click', () => {
         this.activeTab = tab.id;
         this.render();
+        this.modalEl.scrollTop = 0;
+        if (this.onTabChange) this.onTabChange(tab.id);
       });
       this.tabsEl.appendChild(btn);
     }
