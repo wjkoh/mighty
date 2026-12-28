@@ -1,8 +1,8 @@
 // Mighty (마이티) — Main Game Controller (Go WASM Worker + WebGL2 + SVG Cards + Bilingual Guide)
 
-import { TableGL } from './webgl/table-gl.js?v=20261228c';
-import { sound } from './audio/sound.js?v=20261228c';
-import { bgm } from './audio/bgm.js?v=20261228c';
+import { TableGL } from './webgl/table-gl.js?v=20261228e';
+import { sound } from './audio/sound.js?v=20261228e';
+import { bgm } from './audio/bgm.js?v=20261228e';
 import {
   SUIT_SPADES,
   SUIT_DIAMONDS,
@@ -18,9 +18,9 @@ import {
   getJokerCallCard,
   formatCardText,
   createCardElement,
-} from './ui/cards-svg.js?v=20261228c';
-import { GuideController, renderCardTracker } from './ui/guide.js?v=20261228c';
-import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261228c';
+} from './ui/cards-svg.js?v=20261228e';
+import { GuideController, renderCardTracker } from './ui/guide.js?v=20261228e';
+import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261228e';
 
 const STORAGE_KEY = 'mighty_prefs_v1';
 const SESSION_KEY = 'mighty_session_v1';
@@ -799,6 +799,28 @@ class MightyApp {
     document.getElementById('btn-bgm-next').textContent = t(L, 'btnNextTrack');
     this.updateBgmTrackLabel();
     document.getElementById('s-sound-lbl').textContent = t(L, 'settingSound');
+    const pdfHref = L === 'ko' ? './assets/mighty-offline-kit-ko.pdf' : './assets/mighty-offline-kit-en.pdf';
+    const pdfFile = L === 'ko' ? 'mighty-offline-kit-ko.pdf' : 'mighty-offline-kit-en.pdf';
+    const guidePdfBtn = document.getElementById('btn-guide-pdf');
+    if (guidePdfBtn) {
+      guidePdfBtn.textContent = t(L, 'btnPrintPdf');
+      guidePdfBtn.setAttribute('href', pdfHref);
+    }
+    const sPdfLbl = document.getElementById('s-pdf-lbl');
+    if (sPdfLbl) sPdfLbl.textContent = t(L, 'settingOfflinePdf');
+    const sPdfSub = document.getElementById('s-pdf-sub');
+    if (sPdfSub) sPdfSub.textContent = t(L, 'settingOfflinePdfSub');
+    const sPdfView = document.getElementById('btn-settings-pdf-view');
+    if (sPdfView) {
+      sPdfView.textContent = t(L, 'btnPrintShort');
+      sPdfView.setAttribute('href', pdfHref);
+    }
+    const sPdfDl = document.getElementById('btn-settings-pdf-dl');
+    if (sPdfDl) {
+      sPdfDl.textContent = t(L, 'btnPdfShort');
+      sPdfDl.setAttribute('href', pdfHref);
+      sPdfDl.setAttribute('download', pdfFile);
+    }
     document.getElementById('s-music-credit').textContent = t(L, 'musicCredit');
     document.getElementById('btn-settings-tutorial').textContent = t(L, 'btnReplayTutorial');
     document.getElementById('btn-settings-reset').textContent = t(L, 'btnResetScores');

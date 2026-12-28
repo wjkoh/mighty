@@ -554,8 +554,18 @@ async function runSuite() {
     await cdp.waitFor(`document.getElementById('guide-modal').classList.contains('open')`, 'guide open');
     await sleep(120);
     await cdp.shot('mighty-mobile-guide-page-664');
-    const guideNoHScroll = await cdp.eval(`(() => { const c = document.querySelector('#guide-modal .modal-guide'); return c.scrollWidth <= c.clientWidth + 2; })()`);
-    assert(guideNoHScroll, 'Guide page view overflows horizontally on mobile');
+    const guideCheck = await cdp.eval(`(() => {
+      const c = document.querySelector('#guide-modal .modal-guide');
+      const pdfLink = document.getElementById('btn-guide-pdf');
+      return {
+        noHScroll: c.scrollWidth <= c.clientWidth + 2,
+        sectionsCount: document.querySelectorAll('#guide-body .guide-doc-section').length,
+        pdfHref: pdfLink ? pdfLink.getAttribute('href') : '',
+      };
+    })()`);
+    assert(guideCheck.noHScroll, 'Guide page view overflows horizontally on mobile');
+    assert(guideCheck.sectionsCount === 5, `Expected all 5 Guide sections in continuous page, got ${guideCheck.sectionsCount}`);
+    assert(guideCheck.pdfHref.endsWith('mighty-offline-kit-en.pdf'), `Expected EN offline PDF link, got ${guideCheck.pdfHref}`);
     const guideUrl1 = await cdp.eval(`window.location.search`);
     assert(guideUrl1.includes('view=guide'), `Expected ?view=guide in URL, got ${guideUrl1}`);
     await cdp.eval(`document.querySelectorAll('#guide-tabs .guide-tab')[1].click()`);

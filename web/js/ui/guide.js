@@ -13,8 +13,8 @@ import {
   getJokerCallCard,
   isPointCard,
   createCardElement,
-} from './cards-svg.js?v=20261228c';
-import { SUIT_NAMES, t } from '../i18n.js?v=20261228c';
+} from './cards-svg.js?v=20261228e';
+import { SUIT_NAMES, t } from '../i18n.js?v=20261228e';
 
 const GUIDE_TABS = {
   en: [
@@ -45,6 +45,16 @@ export class GuideController {
     this.onTabChange = onTabChange;
     this.activeTab = 'basics';
     this.simGiruda = SUIT_HEARTS;
+    this.scrollSpyLockUntil = 0;
+
+    this.modalEl.addEventListener(
+      'scroll',
+      () => {
+        if (!this.isOpen() || Date.now() < this.scrollSpyLockUntil) return;
+        this.syncActiveTocFromScroll();
+      },
+      { passive: true }
+    );
   }
 
   open(tab = 'basics') {
@@ -52,7 +62,11 @@ export class GuideController {
     this.activeTab = valid;
     this.render();
     this.modalEl.classList.add('open');
-    this.modalEl.scrollTop = 0;
+    if (valid === 'basics') {
+      this.modalEl.scrollTop = 0;
+    } else {
+      requestAnimationFrame(() => this.scrollToSection(valid, { instant: true }));
+    }
   }
 
   close({ silent = false } = {}) {
@@ -65,8 +79,45 @@ export class GuideController {
     return this.modalEl.classList.contains('open');
   }
 
+  setActiveTocButton(sectionId) {
+    this.activeTab = sectionId;
+    this.tabsEl.querySelectorAll('.guide-tab').forEach((btn) => {
+      const isActive = btn.dataset.sec === sectionId;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-current', isActive ? 'true' : 'false');
+    });
+  }
+
+  scrollToSection(sectionId, { instant = false } = {}) {
+    const target = this.bodyEl.querySelector(`#guide-sec-${sectionId}`);
+    if (!target) return;
+    const bar = document.getElementById('guide-sticky-bar');
+    const barH = bar ? bar.getBoundingClientRect().height : 92;
+    const top = Math.max(0, target.offsetTop - barH - 12);
+    this.scrollSpyLockUntil = Date.now() + (instant ? 120 : 450);
+    this.setActiveTocButton(sectionId);
+    this.modalEl.scrollTo({ top, behavior: instant ? 'auto' : 'smooth' });
+  }
+
+  syncActiveTocFromScroll() {
+    const bar = document.getElementById('guide-sticky-bar');
+    const barH = bar ? bar.getBoundingClientRect().height : 92;
+    const probeY = this.modalEl.scrollTop + barH + 36;
+    let current = GUIDE_TABS.en[0].id;
+    for (const tab of GUIDE_TABS.en) {
+      const sec = this.bodyEl.querySelector(`#guide-sec-${tab.id}`);
+      if (sec && sec.offsetTop <= probeY) {
+        current = tab.id;
+      }
+    }
+    if (current !== this.activeTab) {
+      this.setActiveTocButton(current);
+    }
+  }
+
   render() {
     const lang = this.getLang();
+    const isKo = lang === 'ko';
     const tabs = GUIDE_TABS[lang] || GUIDE_TABS.en;
 
     this.tabsEl.innerHTML = '';
@@ -74,44 +125,61 @@ export class GuideController {
       const btn = document.createElement('button');
       btn.type = 'button';
       const isSelected = this.activeTab === tab.id;
-      btn.setAttribute('role', 'tab');
-      btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+      btn.dataset.sec = tab.id;
+      btn.setAttribute('aria-current', isSelected ? 'true' : 'false');
       btn.className = `guide-tab ${isSelected ? 'active' : ''}`;
       btn.textContent = tab.label;
       btn.addEventListener('click', () => {
-        this.activeTab = tab.id;
-        this.render();
-        this.modalEl.scrollTop = 0;
+        this.scrollToSection(tab.id);
         if (this.onTabChange) this.onTabChange(tab.id);
       });
       this.tabsEl.appendChild(btn);
     }
 
     this.bodyEl.innerHTML = '';
-    switch (this.activeTab) {
-      case 'basics':
-        this.renderBasics(lang);
-        break;
-      case 'power':
-        this.renderPowerLab(lang);
-        break;
-      case 'flow':
-        this.renderFlowAndScoring(lang);
-        break;
-      case 'tactics':
-        this.renderTactics(lang);
-        break;
-      case 'glossary':
-        this.renderGlossary(lang);
-        break;
-    }
+
+    // Printable Offline Kit Card at top of Guide
+    const pdfHref = isKo ? './assets/mighty-offline-kit-ko.pdf' : './assets/mighty-offline-kit-en.pdf';
+    const pdfFile = isKo ? 'mighty-offline-kit-ko.pdf' : 'mighty-offline-kit-en.pdf';
+    const kitBanner = document.createElement('div');
+    kitBanner.className = 'guide-print-banner';
+    kitBanner.innerHTML = isKo
+      ? `
+        <div class="gpb-copy">
+          <strong>실제 카드로 오프라인 플레이</strong>
+          <span>53장 준비물, 5단계 진행, 실전 예시 라운드, 12라운드 5인 제로섬 점수판이 담긴 2페이지 흑백 인쇄 PDF입니다.</span>
+        </div>
+        <div class="gpb-actions">
+          <a class="btn btn-gold btn-sm" href="${pdfHref}" target="_blank" rel="noopener noreferrer">${t(lang, 'btnPrintPdf')}</a>
+          <a class="btn btn-secondary btn-sm" href="${pdfHref}" download="${pdfFile}">${t(lang, 'btnDownloadPdf')}</a>
+        </div>
+      `
+      : `
+        <div class="gpb-copy">
+          <strong>Play Offline with a Real Deck</strong>
+          <span>2-page print-friendly US Letter PDF with 53-card setup, 5-phase rules, a worked example round, and a 12-round 5-player scorecard.</span>
+        </div>
+        <div class="gpb-actions">
+          <a class="btn btn-gold btn-sm" href="${pdfHref}" target="_blank" rel="noopener noreferrer">${t(lang, 'btnPrintPdf')}</a>
+          <a class="btn btn-secondary btn-sm" href="${pdfHref}" download="${pdfFile}">${t(lang, 'btnDownloadPdf')}</a>
+        </div>
+      `;
+    this.bodyEl.appendChild(kitBanner);
+
+    // Render all 5 sections sequentially as one continuous readable webpage
+    this.renderBasics(lang);
+    this.renderPowerLab(lang);
+    this.renderFlowAndScoring(lang);
+    this.renderTactics(lang);
+    this.renderGlossary(lang);
   }
 
   renderBasics(lang) {
     const isKo = lang === 'ko';
     const fc = this.getFourColor();
-    const wrap = document.createElement('div');
-    wrap.className = 'guide-section';
+    const wrap = document.createElement('section');
+    wrap.id = 'guide-sec-basics';
+    wrap.className = 'guide-section guide-doc-section';
     wrap.innerHTML = isKo
       ? `
         <h3>마이티란 무엇인가요?</h3>
@@ -214,14 +282,20 @@ export class GuideController {
   }
 
   renderPowerLab(lang) {
+    const wrap = document.createElement('section');
+    wrap.id = 'guide-sec-power';
+    wrap.className = 'guide-section guide-doc-section';
+    this.bodyEl.appendChild(wrap);
+    this.populatePowerLab(wrap, lang);
+  }
+
+  populatePowerLab(wrap, lang) {
     const isKo = lang === 'ko';
     const fc = this.getFourColor();
     const g = this.simGiruda;
     const mighty = getMightyCard(g);
     const jokerCall = getJokerCallCard(g);
 
-    const wrap = document.createElement('div');
-    wrap.className = 'guide-section';
     wrap.innerHTML = `
       <h3>${isKo ? '기루다 서열 시뮬레이터' : 'Giruda Power Simulator'}</h3>
       <p>${
@@ -250,7 +324,6 @@ export class GuideController {
         </div>
       </div>
     `;
-    this.bodyEl.appendChild(wrap);
 
     const bar = wrap.querySelector('#sim-suit-bar');
     for (let s = 0; s <= SUIT_NO_TRUMP; s++) {
@@ -260,7 +333,7 @@ export class GuideController {
       btn.textContent = `${SUIT_SYMBOLS[s]} ${SUIT_NAMES[lang]?.[s] ?? SUIT_NAMES.en[s]}`;
       btn.addEventListener('click', () => {
         this.simGiruda = s;
-        this.render();
+        this.populatePowerLab(wrap, lang);
       });
       bar.appendChild(btn);
     }
@@ -343,8 +416,9 @@ export class GuideController {
 
   renderFlowAndScoring(lang) {
     const isKo = lang === 'ko';
-    const wrap = document.createElement('div');
-    wrap.className = 'guide-section';
+    const wrap = document.createElement('section');
+    wrap.id = 'guide-sec-flow';
+    wrap.className = 'guide-section guide-doc-section';
     wrap.innerHTML = isKo
       ? `
         <h3>한 라운드 진행 순서</h3>
@@ -393,8 +467,9 @@ export class GuideController {
 
   renderTactics(lang) {
     const isKo = lang === 'ko';
-    const wrap = document.createElement('div');
-    wrap.className = 'guide-section';
+    const wrap = document.createElement('section');
+    wrap.id = 'guide-sec-tactics';
+    wrap.className = 'guide-section guide-doc-section';
     wrap.innerHTML = isKo
       ? `
         <h3>승률을 높이는 5가지 실전 전략</h3>
@@ -466,8 +541,9 @@ export class GuideController {
       ['Run / Back-Run', '런 / 백런', isKo ? '여당 20점 완승(×2) / 여당 9점 이하 패배(×2)' : '20-pt sweep by Ruling (×2) / ≤9 pts held by Opp (×2)'],
       ['Deal Miss', '딜 미스', isKo ? '조커 없고 ♠A 제외 점수패 1장 이하일 때 재분배' : 'Redeal when holding no Joker and ≤1 non-♠A point card'],
     ];
-    const wrap = document.createElement('div');
-    wrap.className = 'guide-section';
+    const wrap = document.createElement('section');
+    wrap.id = 'guide-sec-glossary';
+    wrap.className = 'guide-section guide-doc-section';
     wrap.innerHTML = `
       <h3>${isKo ? '마이티 영한 핵심 용어 사전' : 'English ↔ Korean Mighty Glossary'}</h3>
       <table class="glossary-table">

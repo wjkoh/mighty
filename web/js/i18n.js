@@ -1,5 +1,5 @@
 // Mighty — English (default) & Korean (한국어) Localization Dictionary
-import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261228c';
+import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261228e';
 
 export const SUIT_NAMES = {
   en: ['Spades', 'Diamonds', 'Hearts', 'Clubs', 'No-Giruda'],
@@ -26,6 +26,12 @@ export const STRINGS = {
     btnQuickPlay: 'Play a Match',
     btnClose: 'Close',
     btnBack: '← Back',
+    btnPrintPdf: 'Print PDF',
+    btnDownloadPdf: 'Download PDF',
+    settingOfflinePdf: 'Offline Guide & Scorecard',
+    settingOfflinePdfSub: '2-page printable US Letter PDF (rules, example & 5-player scorecard)',
+    btnPrintShort: 'Print',
+    btnPdfShort: 'PDF',
     btnCancel: 'Cancel',
 
     // Welcome modal
@@ -288,6 +294,12 @@ export const STRINGS = {
     btnQuickPlay: '바로 시작',
     btnClose: '닫기',
     btnBack: '← 돌아가기',
+    btnPrintPdf: '오프라인 PDF',
+    btnDownloadPdf: 'PDF 저장',
+    settingOfflinePdf: '오프라인 가이드 · 점수판',
+    settingOfflinePdfSub: '실제 카드용 2페이지 인쇄 키트 (규칙, 예시, 5인 제로섬 점수판)',
+    btnPrintShort: '인쇄',
+    btnPdfShort: 'PDF',
     btnCancel: '취소',
 
     // Welcome modal
