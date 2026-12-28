@@ -4,7 +4,7 @@ Created: Saturday, December 26, 2026, 11:02 PM PST
 
 An open-source web edition of South Korea's classic 5-player trick-taking card game, **Mighty** (마이티), powered by a zero-dependency Go rules and PIMC AI engine compiled to WebAssembly.
 
-Play online at **[mighty.wjkoh.com](https://mighty.wjkoh.com/)**. Companion project to **[Whist](https://whist.wjkoh.com/)**.
+Play online at **[mighty.wjkoh.com](https://mighty.wjkoh.com/)**.
 
 ## If You Know Other Card Games
 

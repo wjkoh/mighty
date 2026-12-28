@@ -1,5 +1,5 @@
 // Mighty — English (default) & Korean (한국어) Localization Dictionary
-import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261227y';
+import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261227z';
 
 export const SUIT_NAMES = {
   en: ['Spades', 'Diamonds', 'Hearts', 'Clubs', 'No-Giruda'],
@@ -219,7 +219,6 @@ export const STRINGS = {
     btnResetScores: 'Reset Scores',
     footerAuthor: 'Built by Woojong Koh',
     footerOpenSource: 'GitHub',
-    footerAlsoPlay: 'Play Classic Whist →',
 
     // Card Tracker Drawer
     trackerTitle: 'Card Tracker',
@@ -482,7 +481,6 @@ export const STRINGS = {
     btnResetScores: '점수 초기화',
     footerAuthor: '제작: Woojong Koh',
     footerOpenSource: 'GitHub',
-    footerAlsoPlay: '정통 4인 휘스트 →',
 
     // Card Tracker Drawer
     trackerTitle: '카드 기록',
