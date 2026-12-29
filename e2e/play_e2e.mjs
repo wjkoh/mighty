@@ -217,6 +217,8 @@ async function playCompleteRoundAsHuman(cdp, { bidMode = 'coach', testIllegalFir
         trickLen: (s.currentTrick || []).length,
         handLen: (s.hands?.[0] || []).length,
         botBusy: app.botBusy,
+        actionBusy: !!app.actionBusy,
+        redeal: !!app.redealPending,
         freeze: !!app.trickFreeze,
         pendingJoker: app.pendingJokerCard !== null,
         pendingJC: app.pendingJokerCallCard !== null,
@@ -269,7 +271,7 @@ async function playCompleteRoundAsHuman(cdp, { bidMode = 'coach', testIllegalFir
       return { stats, result: resCheck };
     }
 
-    if (snap.botBusy || snap.freeze) {
+    if (snap.botBusy || snap.actionBusy || snap.redeal || snap.freeze) {
       await sleep(80);
       continue;
     }
