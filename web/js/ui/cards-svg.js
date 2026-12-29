@@ -237,7 +237,7 @@ export function createCardElement(card, opts = {}) {
           <span class="joker-vtext">JOKER</span>
         </span>
         <span class="card-joker-art-wrap">
-          <img class="card-joker-art px-img" src="./assets/joker-px.png?v=20261229c" alt="Joker" draggable="false" />
+          <img class="card-joker-art px-img" src="./assets/joker-px.png?v=20261229d" alt="Joker" draggable="false" />
         </span>
         <span class="card-corner corner-br joker-corner">
           <span class="rank">★</span>

@@ -8,8 +8,8 @@ import {
   JOKER_ID,
   getMightyCard,
   formatCardText,
-} from './cards-svg.js?v=20261229c';
-import { SUIT_NAMES, BOT_NAMES } from '../i18n.js?v=20261229c';
+} from './cards-svg.js?v=20261229d';
+import { SUIT_NAMES, BOT_NAMES } from '../i18n.js?v=20261229d';
 
 // Seats: 1 = Mina, 2 = Junho, 3 = Sora, 4 = Taehyun
 const POKE_LINES = {
@@ -42,8 +42,8 @@ const POKE_LINES = {
       '자꾸 찌르면 기루다 아껴뒀다 쓸 거예요!',
     ],
     2: [
-      '앗! 자꾸 왜 찔러요!',
-      '멘탈 흔들기 작전인가? 안 통하지!',
+      '앗! 자꾸 왜 찌르세요!',
+      '멘탈 흔들기 작전인가요? 안 통합니다!',
       '계속 누르면 다음 판 16 부릅니다?',
     ],
     3: [
@@ -128,7 +128,7 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
     } else if (hb && hb.player === 0) {
       const reactYouBid = {
         1: isKo ? '오, 자신 있으시네요! 공약 꽤 높은데요?' : 'Bold bid! Feeling lucky about the kitty?',
-        2: isKo ? '세게 부르시네! 막아볼 맛 나겠는데?' : 'Big call! Makes defending way more fun!',
+        2: isKo ? '세게 부르시네요! 막아볼 맛 나겠는데요?' : 'Big call! Makes defending way more fun!',
         3: isKo ? '흥미로운 공약이네요. 지켜보겠어요.' : 'Ambitious call. Let\'s see it hold.',
         4: isKo ? '높게 잡으셨네요. 수비하기 좋겠습니다.' : 'High contract. Could be a juicy defense.',
       };
@@ -136,7 +136,7 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
     } else {
       const waitBid = {
         1: isKo ? '누가 먼저 공약 부를까요? 두근두근!' : 'Who\'s opening the auction?',
-        2: isKo ? '눈치 싸움 시작이네! 과감하게 가자고!' : 'Staring contest! Someone make a bid!',
+        2: isKo ? '눈치 싸움 시작이네요! 과감하게 가보죠!' : 'Staring contest! Someone make a bid!',
         3: isKo ? '조용히 흐름을 보는 중이에요.' : 'Reading the room before I speak.',
         4: isKo ? '점수 카드 비율을 계산 중입니다.' : 'Weighing the odds before bidding.',
       };
@@ -165,7 +165,7 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
     } else {
       const waitBot = {
         1: isKo ? '누가 프렌드가 될까요? 기대돼요!' : 'Wonder who gets called as Friend!',
-        2: isKo ? '주공이 뭘 숨기려는 건지 궁금하네!' : 'What is the Declarer cooking up?',
+        2: isKo ? '주공이 뭘 숨기려는 건지 궁금하네요!' : 'What is the Declarer cooking up?',
         3: isKo ? '포커페이스 준비 완료.' : 'Poker face ready.',
         4: isKo ? '곧 첫 트릭이 시작되겠네요.' : 'First trick coming up shortly.',
       };
@@ -190,7 +190,7 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
     if (mightyOnTable) {
       const mLines = {
         1: isKo ? '마이티 등판! 이건 못 막죠!' : 'Mighty hits the felt! Unstoppable!',
-        2: isKo ? '으악, 마이티가 여기서 나오네!' : 'Boom! There goes the Mighty!',
+        2: isKo ? '으악, 마이티가 여기서 나오네요!' : 'Boom! There goes the Mighty!',
         3: isKo ? '마이티가 빠졌네요. 기억해 둬야죠.' : 'Mighty is out. Good to know.',
         4: isKo ? '마이티 소진 완료. 이제 계산이 편해졌네요.' : 'Mighty spent. Endgame just got clearer.',
       };
@@ -198,7 +198,7 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
     } else if (s.trickJokerCallActive) {
       const jcLines = {
         1: isKo ? '조커콜! 조커 가진 분 긴장되시겠어요!' : 'Joker Call! Someone is sweating right now!',
-        2: isKo ? '조커콜 들어왔다! 꼼짝 마라!' : 'Joker Call! Nowhere to hide!',
+        2: isKo ? '조커콜 들어왔어요! 피할 곳 없습니다!' : 'Joker Call! Nowhere to hide!',
         3: isKo ? '날카로운 조커콜이네요.' : 'Sharp Joker Call.',
         4: isKo ? '조커 사냥 타이밍이 정확하네요.' : 'Textbook Joker Call timing.',
       };
@@ -214,7 +214,7 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
     } else if (curTrick.length > 0 && winSeat === seat) {
       const winLines = {
         1: isKo ? '지금은 제 카드가 1등이에요!' : 'Leading this trick so far!',
-        2: isKo ? '이 트릭은 내 거! 점수 다 내놔!' : 'This trick is mine! Hand over the points!',
+        2: isKo ? '이 트릭은 제 겁니다! 점수 다 가져갈게요!' : 'This trick is mine! Hand over the points!',
         3: isKo ? '조용히 챙겨가겠습니다.' : 'I\'ll quietly take this one.',
         4: isKo ? '현재까진 제가 유리하네요.' : 'Holding the trick right now.',
       };
@@ -232,7 +232,7 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
       if (rulingPts >= contract) {
         const madeLines = {
           1: isKo ? '공약 달성! 런까지 노려볼까요?' : 'Contract made! Dare we go for a Run?',
-          2: isKo ? '공약 완료! 이제 런 가즈아!' : 'Contract locked! Full speed for a Run!',
+          2: isKo ? '공약 완료! 이제 런까지 가볼까요!' : 'Contract locked! Full speed for a Run!',
           3: isKo ? '목표는 채웠어요. 깔끔하게 마무리하죠.' : 'Contract secured. Finishing cleanly.',
           4: isKo ? '목표 점수 달성. 추가 득점을 노려보죠.' : 'Contract met. Pushing for extra margin.',
         };
@@ -240,7 +240,7 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
       } else if (trickNo >= 6 && rulingPts <= contract - 4) {
         const sweatLines = {
           1: isKo ? '어라, 점수가 좀 모자라네요... 힘내야지!' : 'Running short on points... gotta rally!',
-          2: isKo ? '잠깐, 백런은 안 돼! 지금부터 반격이야!' : 'No way I\'m getting Back-Run! Rally time!',
+          2: isKo ? '잠깐, 백런은 안 돼요! 지금부터 반격입니다!' : 'No way I\'m getting Back-Run! Rally time!',
           3: isKo ? '조금 빠듯하네요. 집중해야겠어요.' : 'Getting tight. Time to focus.',
           4: isKo ? '계산이 빡빡하네요. 한 점도 못 내줍니다.' : 'Tight margin. Every point matters now.',
         };
@@ -259,7 +259,7 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
       if (s.declarer === 0) {
         const allyLines = {
           1: isKo ? '주공님, 제가 든든하게 받쳐드릴게요!' : 'Got your back, Declarer! Let\'s win this!',
-          2: isKo ? '우리 팀 가자! 런까지 밀어붙여요!' : 'Same team! Let\'s crush this contract!',
+          2: isKo ? '우리 팀 갑시다! 런까지 밀어붙여요!' : 'Same team! Let\'s crush this contract!',
           3: isKo ? '드디어 합류했네요. 뒤는 맡겨두세요.' : 'Cover blown. I\'ve got your flank.',
           4: isKo ? '합류 완료. 공약 달성까지 지원하겠습니다.' : 'Teamwork online. Let\'s bring it home.',
         };
@@ -267,7 +267,7 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
       } else {
         const revealLines = {
           1: isKo ? '짜잔! 사실 제가 {dec} 편이었어요!' : 'Surprise! I was with {dec} all along!',
-          2: isKo ? '드디어 정체 공개! {dec}, 내가 돕는다!' : 'Mystery solved! Backing up {dec}!',
+          2: isKo ? '드디어 정체 공개! {dec}, 제가 돕겠습니다!' : 'Mystery solved! Backing up {dec}!',
           3: isKo ? '이제 숨길 필요 없네요. {dec} 쪽입니다.' : 'No need to hide now. I\'m with {dec}.',
           4: isKo ? '역할 공개. {dec} 공약을 지원합니다.' : 'Role revealed. Supporting {dec}\'s bid.',
         };
@@ -277,7 +277,7 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
       if (oppPts >= oppTarget) {
         const setLines = {
           1: isKo ? '공약 저지 성공! 야당 승리예요!' : 'Contract broken! Opposition takes it!',
-          2: isKo ? '야당 대승리! 공약 제대로 꺾었다!' : 'Defense wins! We shut down the contract!',
+          2: isKo ? '야당 대승리! 공약 제대로 꺾었어요!' : 'Defense wins! We shut down the contract!',
           3: isKo ? '공약이 무너졌네요. 깔끔한 수비였어요.' : 'Contract defeated. Clean defense.',
           4: isKo ? '수비 목표 달성. 완벽한 차단입니다.' : 'Opposition locked it up. Well defended.',
         };
@@ -285,7 +285,7 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
       } else {
         const oppLines = {
           1: isKo ? '야당끼리 뭉쳐서 점수 카드 지켜내요!' : 'Opposition unite! Guard those point cards!',
-          2: isKo ? '공약 절대 못 주지! 점수 뺏어오자!' : 'Don\'t let them make it! Grab every point!',
+          2: isKo ? '공약 절대 못 주죠! 점수 뺏어옵시다!' : 'Don\'t let them make it! Grab every point!',
           3: isKo ? '주공 쪽 점수를 끊어내는 게 핵심이에요.' : 'Cut off their points and we win.',
           4: isKo ? '야당은 {need}점만 막으면 이깁니다.' : 'Defense only needs {need} points total.',
         };
@@ -295,7 +295,7 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
       // Applied IDENTICALLY to all non-declarer bots before Friend reveals -> 0% info leak!
       const pokerLines = {
         1: isKo ? '숨은 프렌드 누구지? 왜 저를 쳐다보세요?' : 'Who\'s the hidden Friend? Don\'t look at me!',
-        2: isKo ? '난 무조건 야당이야! 아마도...?' : 'I swear I\'m Opposition... probably!',
+        2: isKo ? '전 무조건 야당이에요! 아마도요...?' : 'I swear I\'m Opposition... probably!',
         3: isKo ? '프렌드 정체요? 직접 추리해 보세요.' : 'My lips are sealed. Keep guessing.',
         4: isKo ? '다들 내는 카드를 보니 슬슬 감이 오네요.' : 'Watching everyone\'s leads for the Friend.',
       };
@@ -304,8 +304,8 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
         const fc = formatCardText(s.friendSpec.card, L);
         const cardWatch = {
           1: isKo ? '{card} 누가 쥐고 있을까요? 궁금하네!' : 'Wonder who is holding {card} right now?',
-          2: isKo ? '{card} 나오기 전까진 아무도 못 믿어!' : 'Trust no one until {card} hits the felt!',
-          3: isKo ? '{card}가 언제 나올지 지켜보죠.' : 'Waiting to see when {card} appears.',
+          2: isKo ? '{card} 나오기 전까진 아무도 못 믿어요!' : 'Trust no one until {card} hits the felt!',
+          3: isKo ? '{card}, 언제 나올지 지켜보죠.' : 'Waiting to see when {card} appears.',
           4: isKo ? '{card} 소유자를 추적 중입니다.' : 'Narrowing down who holds {card}.',
         };
         context.push(interpolate(cardWatch[seat], { card: fc }));
@@ -317,7 +317,7 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
       const gLabel = `${SUIT_SYMBOLS[giruda]} ${SUIT_NAMES[L][giruda]}`;
       const gLines = {
         1: isKo ? '{suit} 기루다 판이네요. 타이밍이 중요해요!' : '{suit} is Giruda. Timing is everything!',
-        2: isKo ? '{suit} 기루다! 화끈하게 한 판 가자고!' : '{suit} Giruda! Let\'s make sparks fly!',
+        2: isKo ? '{suit} 기루다! 화끈하게 한 판 가보죠!' : '{suit} Giruda! Let\'s make sparks fly!',
         3: isKo ? '{suit} 남은 장수 잘 세어두고 계시죠?' : 'Counting how many {suit} are left?',
         4: isKo ? '{suit} 기루다 컨트롤이 승부처입니다.' : 'Controlling {suit} decides the hand.',
       };
@@ -338,7 +338,7 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
     } else if (scores[seat] === minScore && scores[seat] < 0) {
       const trailLines = {
         1: isKo ? '점수 좀 만회해야겠어요! 이번 판 노려볼래요.' : 'Time to bounce back on the scoreboard!',
-        2: isKo ? '지금은 꼴찌지만 한 방이면 역전이야!' : 'Down on points, one big hand changes everything!',
+        2: isKo ? '지금은 꼴찌지만 한 방이면 역전이에요!' : 'Down on points, one big hand changes everything!',
         3: isKo ? '아직 판은 많이 남았어요.' : 'Plenty of rounds left to climb back.',
         4: isKo ? '손실 만회 구간이네요. 침착하게 가죠.' : 'Recovering from a deficit. Patience wins.',
       };
@@ -368,7 +368,7 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
   } else if (aiLevel <= 35) {
     const lowLines = {
       1: isKo ? '편하게 한 판 즐겨요!' : 'Relaxed table vibe today!',
-      2: isKo ? '가볍게 워밍업! 그래도 재밌게 쳐보자고!' : 'Warm-up pace! Still playing for fun.',
+      2: isKo ? '가볍게 워밍업! 그래도 재밌게 쳐봐요!' : 'Warm-up pace! Still playing for fun.',
       3: isKo ? '여유롭게 카드 쳐보죠.' : 'Easygoing pace. Enjoy the round.',
       4: isKo ? '부담 없이 감 잡기 좋은 판이네요.' : 'Good pace to get a feel for Mighty.',
     };
@@ -379,7 +379,7 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
   if (ambient.length === 0) {
     const fallback = {
       1: isKo ? '마이티는 역시 심리전이 재밌어요!' : 'Mind games are the best part of Mighty!',
-      2: isKo ? '한 방 역전이 있는 게 마이티지!' : 'One trick can flip the whole round!',
+      2: isKo ? '한 방 역전이 있는 게 마이티죠!' : 'One trick can flip the whole round!',
       3: isKo ? '조용히 지켜보고 있어요.' : 'Watching every card.',
       4: isKo ? '20점 중 몇 점이 어디로 갈까요?' : 'Tracking all 20 point cards.',
     };
