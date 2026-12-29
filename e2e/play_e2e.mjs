@@ -296,8 +296,11 @@ async function playCompleteRoundAsHuman(cdp, { bidMode = 'coach', testIllegalFir
         await cdp.click('#btn-submit-pass');
         stats.bidsClicked++;
       } else if (bidMode === 'coach') {
-        // Wait for always-on AI Coach and follow its recommendation via actual DOM buttons!
-        await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'auto coach bid popover');
+        // Click on-demand ✦ Hint chip and follow its recommendation via actual DOM buttons!
+        if (await cdp.eval(`document.getElementById('coach-popover').classList.contains('hidden')`)) {
+          await cdp.click('#btn-coach');
+        }
+        await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'on-demand coach bid popover');
         stats.coachUsedCount++;
         const coachBody = await cdp.eval(`document.getElementById('coach-body').textContent`);
         if (coachBody.startsWith('Call Deal Miss') && snap.dealMissExists) {
@@ -316,8 +319,10 @@ async function playCompleteRoundAsHuman(cdp, { bidMode = 'coach', testIllegalFir
     // 2. KITTY EXCHANGE (Seat 0 Declarer)
     if (snap.phase === 'kitty' && snap.declarer === 0 && snap.confirmKittyExists) {
       assert(snap.handLen === 13, `Declarer should hold 13 cards in Kitty phase, got ${snap.handLen}`);
-      // Always-on AI Coach automatically highlights optimal 3 discards
-      await cdp.waitFor(`document.querySelectorAll('#player-hand .card-coach').length === 3`, '3 auto coach kitty cards');
+      if (await cdp.eval(`document.getElementById('coach-popover').classList.contains('hidden')`)) {
+        await cdp.click('#btn-coach');
+      }
+      await cdp.waitFor(`document.querySelectorAll('#player-hand .card-coach').length === 3`, '3 coach kitty cards');
       stats.coachUsedCount++;
 
       let clickedCount = 0;
@@ -350,7 +355,10 @@ async function playCompleteRoundAsHuman(cdp, { bidMode = 'coach', testIllegalFir
 
     // 3. FRIEND SELECTION (Seat 0 Declarer)
     if (snap.phase === 'friend' && snap.declarer === 0 && snap.confirmFriendExists) {
-      await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'auto coach friend popover');
+      if (await cdp.eval(`document.getElementById('coach-popover').classList.contains('hidden')`)) {
+        await cdp.click('#btn-coach');
+      }
+      await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'coach friend popover');
       stats.coachUsedCount++;
       await cdp.click('#btn-confirm-friend');
       stats.friendDone = true;
@@ -422,10 +430,10 @@ async function playCompleteRoundAsHuman(cdp, { bidMode = 'coach', testIllegalFir
         if (specialCard) playedSpecialLead = true;
       }
 
-      // Verify always-on AI Coach auto-appears on Trick 2, and test manual OFF on Trick 6 -> stays OFF on Trick 7 -> back ON on Trick 8!
+      // Verify Tutorial auto-shows Coach on Trick 2 & dismisses cleanly on Trick 6; verify normal play defaults clean & reveals on-demand via ✦ Hint chip!
       let playedViaCoach = false;
-      if (!playedSpecialLead && snap.trick === 2) {
-        await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'auto coach play popover');
+      if (!playedSpecialLead && bidMode === 'tutorial' && snap.trick === 2) {
+        await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'tutorial auto coach play popover');
         stats.coachUsedCount++;
         const clickedCoach = await cdp.eval(`(() => {
           const el = document.querySelector('#player-hand .playing-card.card-coach:not(.card-illegal)');
@@ -433,22 +441,28 @@ async function playCompleteRoundAsHuman(cdp, { bidMode = 'coach', testIllegalFir
           el.click();
           return true;
         })()`);
-        if (clickedCoach) {
-          playedViaCoach = true;
-        }
+        if (clickedCoach) playedViaCoach = true;
       } else if (!playedSpecialLead && bidMode === 'tutorial' && snap.trick === 6) {
-        await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'coach on before manual off');
+        await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'tutorial coach on before dismiss');
         await cdp.click('#btn-coach');
-        await cdp.waitFor(`document.getElementById('coach-popover').classList.contains('hidden')`, 'coach manually turned off');
-        const isOff = await cdp.eval(`window.__mightyApp.prefs.coachOn === false`);
-        assert(isOff, 'AI Coach must turn off when user clicks toggle');
-      } else if (!playedSpecialLead && bidMode === 'tutorial' && snap.trick === 7) {
-        await sleep(220);
-        const stayedOff = await cdp.eval(`document.getElementById('coach-popover').classList.contains('hidden') && window.__mightyApp.prefs.coachOn === false`);
-        assert(stayedOff, 'AI Coach must stay off across turns once turned off manually');
+        await cdp.waitFor(`document.getElementById('coach-popover').classList.contains('hidden')`, 'tutorial coach dismissed for trick 6');
+      } else if (!playedSpecialLead && bidMode !== 'tutorial' && snap.trick === 2) {
+        const cleanDefault = await cdp.eval(`document.getElementById('coach-popover').classList.contains('hidden') && window.__mightyApp.prefs.autoCoach === false`);
+        assert(cleanDefault, 'Normal Mighty play must start clean with hidden coach');
         await cdp.click('#btn-coach');
-        await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'coach manually turned back on');
+        await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'on-demand Hint chip revealed coach');
         stats.coachUsedCount++;
+        const clickedCoach = await cdp.eval(`(() => {
+          const el = document.querySelector('#player-hand .playing-card.card-coach:not(.card-illegal)');
+          if (!el) return false;
+          el.click();
+          return true;
+        })()`);
+        if (clickedCoach) playedViaCoach = true;
+      } else if (!playedSpecialLead && bidMode !== 'tutorial' && snap.trick === 3) {
+        await sleep(160);
+        const autoReset = await cdp.eval(`document.getElementById('coach-popover').classList.contains('hidden')`);
+        assert(autoReset, 'On-demand Hint must auto-hide on the next trick');
       }
 
       if (!playedSpecialLead && !playedViaCoach) {

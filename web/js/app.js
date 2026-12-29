@@ -147,6 +147,8 @@ class MightyApp {
     this.coachTurnKey = '';
     this.coachPending = false;
     this.coachRequestId = 0;
+    this.coachRevealed = false;
+    this.coachDismissedTurnKey = '';
     this.seatBubbles = ['', '', '', '', ''];
     this.bubbleTimers = [0, 0, 0, 0, 0];
     this.banterTexts = ['', '', '', '', ''];
@@ -308,7 +310,7 @@ class MightyApp {
       lang: 'en',
       difficulty: 'adaptive',
       aiLevel: 50,
-      coachOn: true,
+      autoCoach: false,
       fourColor: false,
       showBadges: true,
       showHints: true,
@@ -471,10 +473,10 @@ class MightyApp {
     document.getElementById('btn-guide-close').addEventListener('click', () => this.closePageView());
     document.getElementById('btn-tracker').addEventListener('click', () => this.toggleTracker());
     document.getElementById('btn-coach').addEventListener('click', () => {
-      this.setCoachEnabled(!this.prefs.coachOn, { userTriggered: true });
+      this.toggleTurnCoach();
     });
     document.getElementById('btn-coach-close').addEventListener('click', () => {
-      this.setCoachEnabled(false, { userTriggered: true });
+      this.dismissTurnCoach();
     });
     document.getElementById('btn-lang').addEventListener('click', () => {
       this.setLanguage(this.prefs.lang === 'en' ? 'ko' : 'en');
@@ -876,17 +878,13 @@ class MightyApp {
 
     document.getElementById('chk-four-color').checked = this.prefs.fourColor;
     document.getElementById('chk-badges').checked = this.prefs.showBadges;
-    document.getElementById('chk-coach').checked = !!this.prefs.coachOn;
+    document.getElementById('chk-coach').checked = !!this.prefs.autoCoach;
     document.getElementById('chk-hints').checked = this.prefs.showHints;
     document.getElementById('chk-two-tap').checked = this.isTwoTapActive();
 
     const coachBtn = document.getElementById('btn-coach');
-    const coachPill = document.getElementById('coach-state-pill');
-    const on = !!this.prefs.coachOn;
-    coachBtn.classList.toggle('active', on);
-    coachBtn.classList.toggle('is-off', !on);
-    coachBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    if (coachPill) coachPill.textContent = on ? t(L, 'coachOn') : t(L, 'coachOff');
+    if (coachBtn) coachBtn.title = t(L, 'coachTitle');
+    this.syncCoachButtonState();
     document.getElementById('chk-crt').checked = !!this.prefs.crtOn;
     document.getElementById('chk-bgm').checked = !!this.prefs.bgmOn;
     document.getElementById('chk-sound').checked = this.prefs.soundOn;
@@ -1060,23 +1058,65 @@ class MightyApp {
     }
   }
 
+  isCoachTurnReady() {
+    if (!this.state || this.state.currentPlayer !== 0 || this.state.phase === 'round_end') return false;
+    if (this.botBusy || this.trickFreeze || this.redealPending) return false;
+    return true;
+  }
+
+  isCoachVisible() {
+    const el = document.getElementById('coach-popover');
+    return !!el && !el.classList.contains('hidden');
+  }
+
+  syncCoachButtonState() {
+    const coachBtn = document.getElementById('btn-coach');
+    if (!coachBtn) return;
+    const ready = this.isCoachTurnReady();
+    const active = ready && (this.isCoachVisible() || this.coachPending);
+    coachBtn.disabled = !ready;
+    coachBtn.classList.toggle('active', active);
+    coachBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  }
+
   hideCoach() {
     this.coachRequestId++;
     this.coachPending = false;
+    this.coachRevealed = false;
     document.getElementById('coach-popover').classList.add('hidden');
     this.coachHighlightCards.clear();
     this.coachTurnKey = '';
+    this.syncCoachButtonState();
     if (this.state) this.renderPlayerHand();
   }
 
+  toggleTurnCoach() {
+    if (!this.isCoachTurnReady()) return;
+    if (this.isCoachVisible() || this.coachPending) {
+      this.dismissTurnCoach();
+      return;
+    }
+    this.coachDismissedTurnKey = '';
+    this.coachRevealed = true;
+    this.syncCoachButtonState();
+    this.requestCoachHint({ silent: false });
+  }
+
+  dismissTurnCoach() {
+    this.coachDismissedTurnKey = this.getCoachTurnKey();
+    this.hideCoach();
+    sound.bidClick();
+  }
+
   setCoachEnabled(enabled, { userTriggered = false } = {}) {
-    this.prefs.coachOn = !!enabled;
+    this.prefs.autoCoach = !!enabled;
     this.savePrefs();
     this.applyPrefsToUI();
-    if (!this.prefs.coachOn) {
+    if (!this.prefs.autoCoach) {
       this.hideCoach();
       if (userTriggered) sound.bidClick();
     } else {
+      this.coachDismissedTurnKey = '';
       this.coachTurnKey = '';
       if (userTriggered) sound.bidClick();
       this.maybeAutoCoach();
@@ -1111,12 +1151,13 @@ class MightyApp {
   }
 
   maybeAutoCoach() {
-    if (!this.prefs.coachOn) return;
-    if (!this.state || this.state.currentPlayer !== 0 || this.state.phase === 'round_end') return;
-    if (this.botBusy || this.trickFreeze || this.redealPending) return;
+    this.syncCoachButtonState();
+    if (!this.prefs.autoCoach && !this.tutorialMode) return;
+    if (!this.isCoachTurnReady()) return;
     if (document.getElementById('welcome-modal').classList.contains('open')) return;
     const key = this.getCoachTurnKey();
-    if (!key || this.coachTurnKey === key || this.coachPending) return;
+    if (!key || this.coachTurnKey === key || this.coachDismissedTurnKey === key || this.coachPending) return;
+    this.coachRevealed = true;
     this.requestCoachHint({ silent: true, turnKey: key });
   }
 
@@ -1840,11 +1881,12 @@ class MightyApp {
       wrEl.classList.add('hidden');
     }
     document.getElementById('coach-popover').classList.remove('hidden');
+    this.syncCoachButtonState();
     if (!silent) sound.bidClick();
   }
 
   async requestCoachHint({ silent = false, turnKey = null } = {}) {
-    if (!this.state || this.state.currentPlayer !== 0 || this.botBusy || this.trickFreeze || this.redealPending) return;
+    if (!this.isCoachTurnReady()) return;
     const sig = this.getCoachStateSignature();
     const key = turnKey || this.getCoachTurnKey();
     if (!sig || !key) return;
@@ -1859,6 +1901,7 @@ class MightyApp {
     const reqId = ++this.coachRequestId;
     this.coachPending = true;
     this.coachTurnKey = key;
+    this.syncCoachButtonState();
 
     try {
       const resp = await this.engine.call({
@@ -1868,7 +1911,12 @@ class MightyApp {
         difficulty: 'master',
         seed: this.hashCoachSeed(sig),
       });
-      if (reqId !== this.coachRequestId || tok !== this.runToken || !this.prefs.coachOn || this.getCoachTurnKey() !== key) return;
+      if (
+        reqId !== this.coachRequestId ||
+        tok !== this.runToken ||
+        !(this.coachRevealed || this.prefs.autoCoach || this.tutorialMode) ||
+        this.getCoachTurnKey() !== key
+      ) return;
       const dec = resp.decision;
       this.coachCacheSig = sig;
       this.coachCacheDecision = dec;
@@ -1876,6 +1924,7 @@ class MightyApp {
     } finally {
       if (reqId === this.coachRequestId) {
         this.coachPending = false;
+        this.syncCoachButtonState();
       }
     }
   }

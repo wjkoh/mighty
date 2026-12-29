@@ -478,11 +478,15 @@ async function runSuite() {
     await cdp.touchTap('#btn-start-quick');
     await cdp.waitFor(`!document.getElementById('welcome-modal').classList.contains('open')`, 'welcome closed');
     await cdp.waitFor(`window.__mightyApp.state?.phase === 'bidding' && window.__mightyApp.state?.currentPlayer === 0 && !window.__mightyApp.botBusy`, 'seat 0 bidding turn');
-    await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'coach shown in bidding');
+    // Default Quick Play starts clean (zero spoilers); tap thumb-zone ✦ Hint chip to reveal Bidding Coach!
+    const bidDefaultClean = await cdp.eval(`document.getElementById('coach-popover').classList.contains('hidden') && !document.getElementById('btn-coach').disabled`);
+    assert(bidDefaultClean, 'Mighty Quick Play bidding must start clean with enabled Hint chip');
+    await cdp.touchTap('#btn-coach');
+    await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'coach revealed via Hint chip in bidding');
 
     await assertNoGameplayOverlap(cdp, 'Mighty Bidding 390x664');
     await cdp.shot('mighty-mobile-bidding-664');
-    console.log('  ✓ Bidding panel + 4 AI seats + AI Coach + Hand have ZERO overlaps on 390x664');
+    console.log('  ✓ Bidding panel + 4 AI seats + Hint chip/Coach + Hand have ZERO overlaps on 390x664');
 
     // Mutate round/score/AI level to prove Reset Scores truly resets state
     await cdp.eval(`(() => {
@@ -535,8 +539,14 @@ async function runSuite() {
     assert(postReset.aiLevel === 50, `Expected AI level 50 after reset, got ${postReset.aiLevel}`);
     assert(postReset.scoresZero, `Cumulative scores not zeroed after reset`);
     assert(postReset.bannerVisible && postReset.bannerText && !postReset.bannerText.includes('{'), `Expected reset banner, got: ${JSON.stringify(postReset)}`);
-    await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'coach auto-refreshed after reset');
-    console.log(`  ✓ Reset Scores worked via zero-scroll touch tap ("${postReset.bannerText}") & AI Coach refreshed`);
+    await cdp.waitFor(`window.__mightyApp.state?.currentPlayer === 0 && !window.__mightyApp.botBusy`, 'seat 0 turn after reset');
+    const resetClean = await cdp.eval(`document.getElementById('coach-popover').classList.contains('hidden') && !document.getElementById('btn-coach').disabled`);
+    assert(resetClean, 'Reset Scores must leave Coach cleanly hidden with Hint chip ready');
+    await cdp.touchTap('#btn-coach');
+    await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'Hint chip revealed coach after reset');
+    await cdp.touchTap('#btn-coach');
+    await cdp.waitFor(`document.getElementById('coach-popover').classList.contains('hidden')`, 'Hint chip dismissed coach on second tap');
+    console.log(`  ✓ Reset Scores worked ("${postReset.bannerText}") & tap-to-reveal Hint chip verified`);
 
     // 3. Touch tests for Replay Tutorial, Brand Welcome Re-open, Guide, Tracker, BGM
     console.log('\n[Test 3] Real touch taps: Replay Tutorial, Brand Welcome, Guide, Tracker, BGM...');
