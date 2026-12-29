@@ -59,6 +59,40 @@ go run ./cmd/mighty-sim -games 200 -benchmark
 task dev
 ```
 
+## Play With AI Agents (Claude, ChatGPT, Antigravity)
+
+`mighty-mcp` exposes the pure Go rules and PIMC AI engine as an MCP server so you can play Mighty directly inside Claude Desktop, Claude Code, Antigravity (`agy`), Cursor, Codex, or self-hosted ChatGPT / Claude web integrations. The Go engine holds all hidden hands, kitty cards, and the unrevealed secret Friend so LLMs never peek or make illegal plays.
+
+### Local `stdio` MCP (Claude Desktop, Antigravity, Cursor, Claude Code)
+
+```bash
+go install github.com/wjkoh/mighty/cmd/mighty-mcp@latest
+```
+
+Add to your MCP client config:
+
+```json
+{
+  "mcpServers": {
+    "mighty": {
+      "command": "mighty-mcp"
+    }
+  }
+}
+```
+
+An agent skill is also included at [`skills/mighty/SKILL.md`](skills/mighty/SKILL.md).
+
+### Self-Hosted Streamable HTTP MCP & OpenAPI (Claude.ai / ChatGPT Actions)
+
+Run the same binary in HTTP mode for stateless AES-GCM `game_token` play with zero database:
+
+```bash
+MIGHTY_TOKEN_KEY="replace-with-strong-secret" mighty-mcp --http :8081
+```
+
+Endpoints exposed: `POST /mcp` (Streamable HTTP MCP), `GET /openapi.json` (OpenAPI 3.1 schema for ChatGPT Actions), `POST /v1/games*`, and `GET /healthz`.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
