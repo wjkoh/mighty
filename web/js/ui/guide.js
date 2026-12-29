@@ -22,7 +22,7 @@ const GUIDE_TABS = {
     { id: 'power', label: '2. Card Power Lab' },
     { id: 'flow', label: '3. Flow & Scoring' },
     { id: 'tactics', label: '4. Core Tactics' },
-    { id: 'glossary', label: '5. EN ↔ 한국어' },
+    { id: 'glossary', label: '5. Glossary' },
   ],
   ko: [
     { id: 'basics', label: '1. 60초 핵심' },
@@ -545,7 +545,7 @@ export class GuideController {
     wrap.id = 'guide-sec-glossary';
     wrap.className = 'guide-section guide-doc-section';
     wrap.innerHTML = `
-      <h3>${isKo ? '마이티 영한 핵심 용어 사전' : 'English ↔ Korean Mighty Glossary'}</h3>
+      <h3>${isKo ? '마이티 용어 사전' : 'Mighty Glossary'}</h3>
       <table class="glossary-table">
         <thead>
           <tr>
