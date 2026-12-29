@@ -9,9 +9,11 @@ South Korea's classic 5-player hidden-partner trick-taking card game in the brow
 **[Play at mighty.wjkoh.com](https://mighty.wjkoh.com/)** · **[한국어](https://mighty.wjkoh.com/?lang=ko)**
 
 <p align="center">
-  <img src="docs/screenshots/desktop-play.png" alt="Mighty desktop gameplay showing 5-player table, Giruda contract, Joker, secret Friend, and scoreboard" width="73%" />
+  <img src="docs/screenshots/desktop-play.png" alt="Mighty desktop view showing Trick 3 of 10 with a 14 Hearts Giruda contract, hidden Ace of Spades Friend, pixel-art Joker, trump point cards, 3 of Clubs Joker Call, and cumulative 5-player scoreboard" width="73%" />
   &nbsp;
-  <img src="docs/screenshots/mobile-play.png" alt="Mighty mobile gameplay layout" width="23%" />
+  <img src="docs/screenshots/mobile-play.png" alt="Mighty mobile view showing Trick 3 of 10 with compact contract bar, 4 bot seats, played trump cards, Declarer score chip, pixel-art Joker, and touch hand" width="23%" />
+  <br />
+  <sub><b>Desktop:</b> 14 ♥ Giruda contract, hidden ♠A Friend, pixel-art Joker, J-CALL badge, Ruling vs. Opp meter, and Hint. &nbsp;·&nbsp; <b>Mobile:</b> Compact 5-seat layout with Declarer chip and touch hand.</sub>
 </p>
 
 ## If You Know Other Card Games
