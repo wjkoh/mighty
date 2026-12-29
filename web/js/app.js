@@ -1,8 +1,8 @@
 // Mighty (마이티) — Main Game Controller (Go WASM Worker + WebGL2 + SVG Cards + Bilingual Guide)
 
-import { TableGL } from './webgl/table-gl.js?v=20261228e';
-import { sound } from './audio/sound.js?v=20261228e';
-import { bgm } from './audio/bgm.js?v=20261228e';
+import { TableGL } from './webgl/table-gl.js?v=20261228f';
+import { sound } from './audio/sound.js?v=20261228f';
+import { bgm } from './audio/bgm.js?v=20261228f';
 import {
   SUIT_SPADES,
   SUIT_DIAMONDS,
@@ -18,9 +18,10 @@ import {
   getJokerCallCard,
   formatCardText,
   createCardElement,
-} from './ui/cards-svg.js?v=20261228e';
-import { GuideController, renderCardTracker } from './ui/guide.js?v=20261228e';
-import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261228e';
+} from './ui/cards-svg.js?v=20261228f';
+import { GuideController, renderCardTracker } from './ui/guide.js?v=20261228f';
+import { pickMightyBanter } from './ui/banter.js?v=20261228f';
+import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261228f';
 
 const STORAGE_KEY = 'mighty_prefs_v1';
 const SESSION_KEY = 'mighty_session_v1';
@@ -148,6 +149,11 @@ class MightyApp {
     this.coachRequestId = 0;
     this.seatBubbles = ['', '', '', '', ''];
     this.bubbleTimers = [0, 0, 0, 0, 0];
+    this.banterTexts = ['', '', '', '', ''];
+    this.banterTimers = [0, 0, 0, 0, 0];
+    this.banterLastLine = ['', '', '', '', ''];
+    this.banterPokeCount = [0, 0, 0, 0, 0];
+    this.banterPokeResetTimers = [0, 0, 0, 0, 0];
     this.bannerTimer = 0;
     this.lastAiAdaptation = null;
     this.renderedTrickCards = new Map();
@@ -608,10 +614,32 @@ class MightyApp {
     document.getElementById('table-stage').addEventListener('click', (e) => {
       if (
         this.stagedCard !== null &&
-        !e.target.closest('.playing-card, .trick-slot.is-staged, .coach-popover, .phase-panel, button')
+        !e.target.closest('.playing-card, .trick-slot.is-staged, .coach-popover, .phase-panel, .seat-card, button')
       ) {
         sound.bidClick();
         this.setStagedCard(null);
+      }
+    });
+    const seatsLayer = document.querySelector('.seats-layer');
+    seatsLayer?.addEventListener('click', (e) => {
+      const card = e.target.closest('.seat-card');
+      if (!card) return;
+      const seatEl = card.closest('.seat');
+      const seat = Number(seatEl?.dataset.seat);
+      if (seat >= 1 && seat <= 4) {
+        e.stopPropagation();
+        this.handleBotAvatarPoke(seat);
+      }
+    });
+    seatsLayer?.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const avatar = e.target.closest('.seat-avatar-wrap');
+      if (!avatar) return;
+      const seatEl = avatar.closest('.seat');
+      const seat = Number(seatEl?.dataset.seat);
+      if (seat >= 1 && seat <= 4) {
+        e.preventDefault();
+        this.handleBotAvatarPoke(seat);
       }
     });
     document.getElementById('chk-crt').addEventListener('change', (e) => {
@@ -712,6 +740,7 @@ class MightyApp {
     this.savePrefs();
     this.syncLangToUrl(this.prefs.lang);
     this.hideCoach();
+    this.clearSeatBanters();
     this.applyPrefsToUI();
     if (this.guide.isOpen()) this.guide.render();
     if (document.getElementById('result-modal').classList.contains('open')) {
@@ -902,6 +931,94 @@ class MightyApp {
     if (layer) layer.innerHTML = '';
   }
 
+  clearSeatBanter(seat) {
+    clearTimeout(this.banterTimers[seat]);
+    this.banterTimers[seat] = 0;
+    this.banterTexts[seat] = '';
+    const seatEl = document.getElementById(`seat-${seat}`);
+    if (!seatEl) return;
+    seatEl.classList.remove('has-banter');
+    seatEl.querySelector(':scope > .seat-banter')?.remove();
+  }
+
+  clearSeatBanters() {
+    for (let p = 1; p < 5; p++) {
+      this.clearSeatBanter(p);
+      clearTimeout(this.banterPokeResetTimers[p]);
+      this.banterPokeResetTimers[p] = 0;
+      this.banterPokeCount[p] = 0;
+    }
+  }
+
+  handleBotAvatarPoke(seat) {
+    if (!this.state || seat < 1 || seat > 4) return;
+    const s = this.getDisplayState();
+    const prog = this.getDisplayProgress();
+    const curTrick = s.currentTrick || [];
+    const currentTrickWinner =
+      s.phase === 'playing' && curTrick.length > 0
+        ? this.computePartialWinnerSeat(
+            curTrick,
+            s.giruda,
+            s.trickNumber,
+            s.trickLeadSuit,
+            s.trickJokerCallActive
+          )
+        : -1;
+
+    this.banterPokeCount[seat] = (this.banterPokeCount[seat] || 0) + 1;
+    clearTimeout(this.banterPokeResetTimers[seat]);
+    this.banterPokeResetTimers[seat] = setTimeout(() => {
+      this.banterPokeCount[seat] = 0;
+    }, 7500);
+
+    const line = pickMightyBanter(
+      seat,
+      {
+        state: s,
+        progress: prog,
+        aiLevel: this.getEffectiveAiLevel(),
+        currentTrickWinner,
+        pokeCount: this.banterPokeCount[seat],
+        lastText: this.banterLastLine[seat],
+      },
+      this.prefs.lang
+    );
+    if (!line) return;
+
+    this.banterLastLine[seat] = line;
+    sound.avatarPoke(this.banterPokeCount[seat]);
+
+    if (window.innerWidth <= 640) {
+      for (let p = 1; p < 5; p++) {
+        if (p !== seat) this.clearSeatBanter(p);
+      }
+    }
+
+    const seatEl = document.getElementById(`seat-${seat}`);
+    if (!seatEl) return;
+    const av = seatEl.querySelector('.seat-avatar-wrap');
+    if (av) {
+      av.classList.remove('is-poked');
+      void av.offsetWidth;
+      av.classList.add('is-poked');
+    }
+
+    this.banterTexts[seat] = line;
+    seatEl.classList.add('has-banter');
+    seatEl.querySelector(':scope > .seat-banter')?.remove();
+    const bubble = document.createElement('div');
+    bubble.className = `seat-banter${this.banterPokeCount[seat] >= 3 ? ' is-egg' : ''}`;
+    bubble.setAttribute('role', 'status');
+    bubble.textContent = line;
+    seatEl.appendChild(bubble);
+
+    clearTimeout(this.banterTimers[seat]);
+    this.banterTimers[seat] = setTimeout(() => {
+      this.clearSeatBanter(seat);
+    }, 3400);
+  }
+
   triggerScreenShake(size = 'sm') {
     const col = document.querySelector('.playfield-col');
     if (!col) return;
@@ -1026,6 +1143,7 @@ class MightyApp {
     this.pendingJokerCard = null;
     this.pendingJokerCallCard = null;
     this.clearBanner();
+    this.clearSeatBanters();
     this.hideCoach();
     this.closeModal('result-modal');
 
@@ -1071,6 +1189,7 @@ class MightyApp {
     this.pendingJokerCard = null;
     this.pendingJokerCallCard = null;
     this.clearBanner();
+    this.clearSeatBanters();
     this.hideCoach();
     this.closeModal('result-modal');
 
@@ -2371,9 +2490,15 @@ class MightyApp {
       const ptsHtml = ptsWon > 0 ? `<span class="seat-pts-chip">★${ptsWon}</span>` : '';
       const scoreHtml = `<span class="score-chip ${totCls} ${isLeaderSeat ? 'is-leader' : ''}">${tot > 0 ? `+${tot}` : tot}</span>`;
 
-      seatEl.innerHTML = `
+      let core = seatEl.querySelector(':scope > .seat-core');
+      if (!core) {
+        core = document.createElement('div');
+        core.className = 'seat-core';
+        seatEl.prepend(core);
+      }
+      core.innerHTML = `
         <div class="seat-card">
-          <div class="seat-avatar-wrap">
+          <div class="seat-avatar-wrap" role="button" tabindex="0" aria-label="${BOT_NAMES[L][p]}">
             <img class="px-img" src="${SEAT_AVATARS[p]}" alt="${BOT_NAMES[L][p]}" />
           </div>
           <div class="seat-info">

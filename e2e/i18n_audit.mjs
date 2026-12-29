@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STRINGS } from '../web/js/i18n.js';
+import { pickMightyBanter, MIGHTY_POKE_LINES } from '../web/js/ui/banter.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -83,4 +84,42 @@ assert(missingKeys.length === 0, `Referenced keys missing in i18n.js: ${missingK
 const unusedKeys = enKeys.filter((k) => !referenced.has(k));
 assert(unusedKeys.length === 0, `Unused dead keys in i18n.js: ${unusedKeys.join(', ')}`);
 
-console.log(`✅ Mighty i18n audit passed (${enKeys.length} EN/KO keys, 0 missing, 0 unused, 100% placeholder parity)`);
+// 4. Bot avatar banter parity, zero-placeholder integrity, and zero secret-Friend leakage
+for (const lang of ['en', 'ko']) {
+  for (const seat of [1, 2, 3, 4]) {
+    assert(MIGHTY_POKE_LINES[lang][seat]?.length === 3, `Missing poke lines for seat ${seat} (${lang})`);
+    const scenarios = [
+      { state: { phase: 'bidding', passed: [false, false, true, false, false], highestBid: { player: 1, amount: 14, suit: 0 }, cumulativeScores: [0, 0, 0, 0, 0] }, aiLevel: 50, pokeCount: 1 },
+      { state: { phase: 'kitty', declarer: 0, cumulativeScores: [4, -1, -1, -1, -1] }, aiLevel: 50, pokeCount: 1 },
+      { state: { phase: 'playing', declarer: 1, giruda: 0, contract: 14, trickNumber: 4, friendRevealed: false, friendPlayer: seat, friendSpec: { type: 'card', card: 12 }, currentTrick: [], cumulativeScores: [0, 6, -2, -2, -2], currentPlayer: 0 }, progress: { rulingPublic: 8, oppositionPublic: 4 }, aiLevel: 72, pokeCount: 1 },
+      { state: { phase: 'playing', declarer: 0, giruda: 2, contract: 15, trickNumber: 7, friendRevealed: true, friendPlayer: 2, friendSpec: { type: 'card', card: 12 }, currentTrick: [{ player: 0, card: 52 }], trickJokerCallActive: false, cumulativeScores: [8, -2, 4, -5, -5], currentPlayer: 0 }, progress: { rulingPublic: 15, oppositionPublic: 3 }, aiLevel: 32, pokeCount: 1 },
+      { state: { phase: 'playing', declarer: 2, giruda: 4, contract: 13, trickNumber: 8, friendRevealed: false, friendPlayer: -1, friendSpec: { type: 'no_friend' }, currentTrick: [], cumulativeScores: [0, 0, 0, 0, 0], currentPlayer: 0 }, progress: { rulingPublic: 6, oppositionPublic: 10 }, aiLevel: 50, pokeCount: 4 },
+    ];
+    for (const ctx of scenarios) {
+      const line = pickMightyBanter(seat, ctx, lang);
+      assert(typeof line === 'string' && line.trim().length > 0, `Empty banter for seat ${seat} (${lang})`);
+      assert(!/\{[a-zA-Z0-9_]+\}/.test(line), `Unresolved placeholder in banter (${lang}): ${line}`);
+    }
+  }
+}
+// Fair-play check: unrevealed secret Friend must NEVER change banter pool
+const origRandom = Math.random;
+Math.random = () => 0.17;
+try {
+  for (const lang of ['en', 'ko']) {
+    for (const seat of [2, 3, 4]) {
+      const baseState = {
+        phase: 'playing', declarer: 1, giruda: 0, contract: 14, trickNumber: 3,
+        friendRevealed: false, friendSpec: { type: 'card', card: 12 },
+        currentTrick: [], cumulativeScores: [0, 0, 0, 0, 0], currentPlayer: 0,
+      };
+      const asFriend = pickMightyBanter(seat, { state: { ...baseState, friendPlayer: seat, hands: [[], [], [12], [], []] }, progress: { rulingPublic: 4, oppositionPublic: 2 }, aiLevel: 50, pokeCount: 1 }, lang);
+      const asOpp = pickMightyBanter(seat, { state: { ...baseState, friendPlayer: 0, hands: [[12], [], [], [], []] }, progress: { rulingPublic: 4, oppositionPublic: 2 }, aiLevel: 50, pokeCount: 1 }, lang);
+      assert(asFriend === asOpp, `Secret Friend leaked in banter for seat ${seat} (${lang}): "${asFriend}" vs "${asOpp}"`);
+    }
+  }
+} finally {
+  Math.random = origRandom;
+}
+
+console.log(`✅ Mighty i18n & banter audit passed (${enKeys.length} EN/KO keys, 0 missing, 0 unused, 100% parity & zero secret-Friend leak)`);
