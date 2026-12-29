@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/wjkoh/mighty?color=ffbe0b)](https://github.com/wjkoh/mighty/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2ec4b6.svg)](LICENSE)
 
-South Korea's classic 5-player hidden-partner trick-taking card game in the browser, powered by a zero-dependency Go rules and PIMC AI engine compiled to WebAssembly.
+South Korea's classic 5-player hidden-partner trick-taking card game in the browser, powered by a zero-dependency Go rules and AI engine compiled to WebAssembly.
 
 **[Play at mighty.wjkoh.com](https://mighty.wjkoh.com/)** · **[한국어](https://mighty.wjkoh.com/?lang=ko)**
 
@@ -18,29 +18,29 @@ South Korea's classic 5-player hidden-partner trick-taking card game in the brow
 
 Born on 1970s Korean university campuses from **Japanese Napoleon**, Mighty combines four classic trick-taking mechanics:
 
-- **Bridge, Spades, or Whist:** Follow-suit trick-taking, trump suit (Giruda) and No-Trump bidding, and drawing enemy trumps.
+- **Bridge, Spades, or Whist:** Follow-suit trick-taking, trump and No-Trump bidding, and drawing enemy trumps.
 - **Call-Ace Euchre, Sheepshead, or Skat:** 5-player 2 vs. 3 play where the auction winner buries 3 kitty cards and calls a hidden partner by card.
 - **500 or Euchre:** Two super-trumps ranked above the trump Ace, Mighty and Joker, balanced by the Joker Call counter.
-- **Hearts or Pinochle:** Point-trick scoring where only the twenty 10–A cards count 1 point each.
+- **Hearts or Pinochle:** Point-trick scoring where only the 20 cards from 10 through A score 1 point each.
 
 ## Highlights
 
 - **Go + WebAssembly AI:** Rules, belief tracking, exhaustive 286-subset Kitty discard optimization, and determinized PIMC search run in a Web Worker. Bots never inspect hidden hands or the unrevealed secret Friend.
-- **On-Demand AI Coach & Adaptive Ladder:** Tap **Hint** during Bidding, Kitty, Friend, or Playing for a deterministic PIMC recommendation with win probability. Bots adapt across 6 tiers from Bronze to Master.
-- **Bilingual EN/KO & Printable Kit:** Switch between English and Korean mid-hand across prompts, hints, bot banter, and the single-page Visual Guide with a live Giruda power lab. Includes 2-page printable US Letter rules and 5-player scorecard PDFs in both languages.
-- **Pixel Art & Lounge Audio:** Bayer-dithered WebGL2 liquid plasma table, SVG cards with gold foil on Mighty and pixel art on Joker, 16-bit tablemate portraits, self-hosted `Galmuri11` typography, and 6 synthesized public-domain lounge pieces.
+- **On-Demand AI Coach & Adaptive Ladder:** Tap **Hint** during Bidding, Kitty, Friend, or Playing for a deterministic recommendation, with PIMC win probability during trick play. Bots adapt across 6 tiers from Bronze to Master after each round.
+- **Bilingual EN/KO & Printable Kit:** Switch between English and Korean mid-hand across prompts, hints, bot banter, and the single-page Visual Guide with a live Giruda power lab. Download or print 2-page US Letter rules and 5-player scorecard PDFs in both languages.
+- **Pixel Art & Lounge Audio:** Bayer-dithered WebGL2 liquid plasma table, SVG cards with gold foil on Mighty and pixel art on Joker, 16-bit tablemate portraits, self-hosted Galmuri11 typography, and 6 synthesized public-domain lounge pieces.
 
 ## Rules at a Glance
 
 - **53-Card Deck & 20 Points:** 10, J, Q, K, and A score 1 point each; 2 through 9 and the Joker score 0.
 - **Deal Miss:** Redeal before acting if your initial 10 cards hold no Joker and at most 1 non-A♠ point card.
-- **Bidding & Kitty:** Minimum 13 suited or 12 No-Giruda (optional 14-min club rule in Settings). The Declarer draws 3 Kitty cards, buries 3 face-down (buried points count), and calls a hidden Friend. Switching Giruda adds +2 for another suit or +1 for No-Giruda.
+- **Bidding & Kitty:** Opening bids start at 13 suited or 12 No-Giruda, with an optional 14-min club rule in Settings. The Declarer draws 3 Kitty cards, buries 3 face-down whose points still count, and calls a hidden Friend. Switching Giruda adds +2 for another suit or +1 for No-Giruda.
 - **Special Cards:** Mighty shifts from A♠ to A♦ when Spades is Giruda; Joker Call shifts from 3♣ to 3♠ when Clubs is Giruda. Declarer cannot lead Giruda on Trick 1, and the Joker has 0 power on Trick 1, Trick 10, or under Joker Call.
-- **Zero-Sum Payouts:** Stacking 2× multipliers for Run (20 points), Back-Run (9 or fewer Ruling points), No-Giruda, and open No-Friend.
+- **Zero-Sum Payouts:** Multipliers stack 2× each for a 20-point Run, a Back-Run holding Ruling to 9 points or fewer, No-Giruda, and open No-Friend.
 
 ## Quick Start
 
-Requires [Nix](https://nixos.org/) and [direnv](https://direnv.net/), or Go 1.24+, Node.js 20+, and [Task](https://taskfile.dev/).
+Requires [Nix](https://nixos.org/) and [direnv](https://direnv.net/), or Go 1.24+, Node.js 20+, Python 3, and [Task](https://taskfile.dev/). Browser E2E tests also require Chrome or Chromium.
 
 ```bash
 # Run go vet and race-enabled Go tests across engine, MCP, and simulator
@@ -87,7 +87,7 @@ Run the same binary in HTTP mode for stateless AES-256-GCM `game_token` play wit
 MIGHTY_TOKEN_KEY="replace-with-strong-secret" mighty-mcp --http :8081 --public-url https://mighty-mcp.example.com
 ```
 
-Add `--trust-proxy` only behind a trusted reverse proxy that sets `X-Forwarded-For`. Exposes `POST /mcp`, `GET /openapi.json`, `POST /v1/games*`, and `GET /healthz`.
+Add `--trust-proxy` only behind a trusted reverse proxy that sets `X-Forwarded-For`. The server exposes `POST /mcp`, `GET /openapi.json`, `POST /v1/games*`, and `GET /healthz`.
 
 ## Project Layout
 
@@ -98,6 +98,7 @@ Add `--trust-proxy` only behind a trusted reverse proxy that sets `X-Forwarded-F
 | `cmd/mighty-mcp/` | Dual-mode `stdio` and Streamable HTTP MCP + OpenAPI 3.1 server |
 | `cmd/mighty-sim/` | Multi-core self-play benchmark and bidding calibration CLI |
 | `web/` | Static frontend, WebGL2 shader, Web Audio SFX/BGM, SVG cards, and offline PDFs |
+| `skills/mighty/` | Agent skill instructions for playing through `mighty-mcp` |
 | `e2e/` | Static HTML/JS/CSS validator, EN/KO audit, and desktop + mobile Chrome E2E suites |
 
 ## License
