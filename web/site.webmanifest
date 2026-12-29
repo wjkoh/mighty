@@ -1,0 +1,21 @@
+{
+  "name": "Mighty — Korea's Classic 5-Player Card Game",
+  "short_name": "Mighty",
+  "description": "Play 5-player South Korean Mighty (마이티) in your browser against Go WebAssembly PIMC AI bots.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#141822",
+  "theme_color": "#191c24",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "./apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

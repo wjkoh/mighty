@@ -5,8 +5,6 @@ description: Play 5-player South Korean Mighty in chat using the official Go PIM
 
 # Mighty Agent Skill
 
-Created: Monday, December 28, 2026, 5:18 PM PST
-
 Play 5-player South Korean Mighty with the user (or autonomously against Go PIMC AI bots) using the `mighty-mcp` MCP server.
 
 ## Prerequisites
@@ -41,16 +39,16 @@ go install github.com/wjkoh/mighty/cmd/mighty-mcp@latest
 
 ## Tool Reference
 
-| Tool | Required Args | Purpose |
-| :--- | :--- | :--- |
-| `new_game` | none | Deal Round 1 (`difficulty`, `min_suited_bid`, `no_first_trick_mighty`, `tutorial`) |
-| `get_state` | none | Fetch strictly public table state, hand, and legal moves |
-| `bid` | `action` | Bid (`amount`, `suit`), `pass`, or declare `deal_miss` |
-| `discard_kitty` | `discards` | Bury 3 cards and optionally switch `new_giruda` |
-| `call_friend` | `type` | Pick hidden partner (`card`, `first_trick`, or `no_friend`) |
-| `play_card` | `card` | Play a legal card (`joker_suit`, `joker_call` optional) and advance bots |
-| `next_round` | none | Deal the next round, rotating dealer and keeping cumulative scores |
-| `ask_coach` | none | Ask the Go PIMC Coach for the best move on the active phase |
+| Tool | Required Args | Optional Args | Purpose |
+| :--- | :--- | :--- | :--- |
+| `new_game` | none | `difficulty`, `ai_level`, `min_suited_bid`, `no_first_trick_mighty`, `tutorial`, `seed`, `game_id` | Deal Round 1 |
+| `get_state` | none | `game_id`, `game_token` | Fetch strictly public table state, hand, and legal moves |
+| `bid` | `action` | `amount`, `suit`, `game_id`, `game_token` | Bid, pass, or declare `deal_miss` |
+| `discard_kitty` | `discards` | `new_giruda`, `game_id`, `game_token` | Bury 3 cards and optionally switch `new_giruda` |
+| `call_friend` | `type` | `card`, `game_id`, `game_token` | Pick hidden partner (`card`, `first_trick`, or `no_friend`) |
+| `play_card` | `card` | `joker_suit`, `joker_call`, `game_id`, `game_token` | Play one legal card and advance bot turns |
+| `next_round` | none | `game_id`, `game_token` | Deal the next round after a round ends, rotating dealer and keeping cumulative scores |
+| `ask_coach` | none | `game_id`, `game_token` | Ask the Go PIMC Coach for the best move on the active phase |
 
 ## Fair-Play Guardrails
 

@@ -6,9 +6,30 @@
   <title>Mighty | Korea's Classic 5-Player Card Game</title>
   <meta name="description" content="Play South Korea's classic 5-player trick-taking card game Mighty (마이티) in your browser. Think Bridge meets 5-player hidden-partner Napoleon with a Joker, powered by Go WebAssembly AI, a 3-minute tutorial, visual guide, and English/Korean support." />
   <meta name="theme-color" content="#191c24" />
+  <link rel="canonical" href="https://mighty.wjkoh.com/" />
+  <link rel="alternate" hreflang="en" href="https://mighty.wjkoh.com/" />
+  <link rel="alternate" hreflang="ko" href="https://mighty.wjkoh.com/?lang=ko" />
+  <link rel="alternate" hreflang="x-default" href="https://mighty.wjkoh.com/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Mighty" />
+  <meta property="og:title" content="Mighty — Korea's Classic 5-Player Card Game" />
+  <meta property="og:description" content="Play 5-player South Korean Mighty (마이티) in your browser against Go WebAssembly PIMC AI bots, with a 3-minute tutorial, interactive Giruda lab, printable offline kit, and EN/KO support." />
+  <meta property="og:url" content="https://mighty.wjkoh.com/" />
+  <meta property="og:image" content="https://mighty.wjkoh.com/assets/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Mighty pixel-art 5-player card table with Giruda contract, secret Friend, and playing cards" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" content="ko_KR" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Mighty — Korea's Classic 5-Player Card Game" />
+  <meta name="twitter:description" content="Play 5-player Korean Mighty in your browser against Go WebAssembly PIMC AI bots. Free, open-source, EN/KO." />
+  <meta name="twitter:image" content="https://mighty.wjkoh.com/assets/og-image.png" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="icon" href="./favicon.ico" sizes="32x32" />
-  <link rel="stylesheet" href="./css/style.css?v=20261228f" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="manifest" href="./site.webmanifest" />
+  <link rel="stylesheet" href="./css/style.css?v=20261229a" />
 </head>
 <body>
   <!-- Full-viewport WebGL2 Balatro-Inspired Domain-Warped Liquid Plasma Vortex -->
@@ -94,7 +115,7 @@
 
       <!-- Chunky 3D Arcade Action Keys -->
       <div class="hud-actions">
-        <button type="button" id="btn-tracker" class="hud-btn hud-btn-indigo">
+        <button type="button" id="btn-tracker" class="hud-btn hud-btn-indigo" aria-expanded="false" aria-controls="tracker-drawer">
           <span class="ico">▦</span><span id="lbl-tracker">Cards</span>
         </button>
         <button type="button" id="btn-guide" class="hud-btn hud-btn-amber">
@@ -126,7 +147,7 @@
     <!-- Main Right Playfield (Tutorial Banner + 5-Seat Arena + Player Hand Dock) -->
     <div class="playfield-col">
       <!-- Guided Tutorial Strip -->
-      <div id="tutorial-banner" class="tutorial-banner hidden">
+      <div id="tutorial-banner" class="tutorial-banner hidden" role="status" aria-live="polite">
         <span class="tut-pill" id="tut-pill">TUTORIAL</span>
         <p id="tut-message"></p>
         <button type="button" id="btn-tut-exit" class="btn btn-sm btn-ghost">Exit Tutorial</button>
@@ -159,14 +180,14 @@
         </div>
 
         <!-- Dramatic Event Banner -->
-        <div id="table-banner" class="table-banner hidden"></div>
+        <div id="table-banner" class="table-banner hidden" role="status" aria-live="polite"></div>
 
         <!-- Floating Kinetic Arcade Impact Popups (+3 PTS!, MIGHTY!, SNIPED!) -->
         <div id="impact-layer" class="impact-layer" aria-hidden="true"></div>
 
         <!-- Center Arena: Trick Cards OR Floating Phase Control Panel -->
         <section class="center-arena" id="center-arena">
-          <div id="trick-meta-pill" class="trick-meta-pill hidden"></div>
+          <div id="trick-meta-pill" class="trick-meta-pill hidden" role="status" aria-live="polite"></div>
 
           <div id="trick-slots" class="trick-slots">
             <div class="trick-slot slot-0" data-seat="0"></div>
@@ -184,7 +205,7 @@
       </main>
 
       <!-- AI Coach Floating Bubble (Docked strip on mobile) -->
-      <aside id="coach-popover" class="coach-popover hidden">
+      <aside id="coach-popover" class="coach-popover hidden" role="status" aria-live="polite">
         <div class="coach-head">
           <strong id="coach-title">AI Coach</strong>
           <span id="coach-winrate" class="coach-winrate hidden"></span>
@@ -196,7 +217,7 @@
       <!-- Bottom Player Dock (Seat 0: You) -->
       <footer class="player-dock" id="player-dock">
         <div class="dock-status-row">
-          <div id="hint-strip" class="hint-strip">
+          <div id="hint-strip" class="hint-strip" role="status" aria-live="polite">
             <span id="hint-strip-text"></span>
           </div>
           <button type="button" id="btn-coach" class="hint-chip" aria-pressed="false" title="Hint">
@@ -238,14 +259,14 @@
       <div class="welcome-hero">
         <div class="welcome-art-fan">
           <img class="fan-back px-img" src="./assets/card-back-px.png" alt="" />
-          <img class="fan-joker px-img" src="./assets/joker-px.png?v=20261228f" alt="Mighty Joker" />
+          <img class="fan-joker px-img" src="./assets/joker-px.png?v=20261229a" alt="Mighty Joker" />
         </div>
         <div class="welcome-copy">
           <h2 id="w-title">Mighty</h2>
           <p id="w-lead">Win the auction, exchange 3 kitty cards, call a secret ally, and battle 2 vs. 3 for 20 point cards against honest Go AI bots.</p>
           <div class="welcome-diff-row">
             <span id="w-diff-label">Bot Strength</span>
-            <div class="segmented" id="welcome-diff-seg">
+            <div class="segmented" id="welcome-diff-seg" role="group" aria-labelledby="w-diff-label">
               <button type="button" data-diff="adaptive" class="active">Adaptive</button>
               <button type="button" data-diff="casual">Casual</button>
               <button type="button" data-diff="club">Club</button>
@@ -374,8 +395,8 @@
             <input type="checkbox" id="chk-badges" checked />
           </label>
           <label class="setting-toggle">
-            <span id="s-coach-lbl">AI Coach</span>
-            <input type="checkbox" id="chk-coach" checked />
+            <span id="s-coach-lbl">Auto-Coach (Every Turn)</span>
+            <input type="checkbox" id="chk-coach" />
           </label>
           <label class="setting-toggle">
             <span id="s-hints-lbl">Rule Hints</span>
@@ -428,6 +449,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=20261228f"></script>
+  <script type="module" src="./js/app.js?v=20261229a"></script>
 </body>
 </html>

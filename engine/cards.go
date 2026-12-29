@@ -73,17 +73,17 @@ func (c Card) IsJoker() bool {
 	return c == JokerCard
 }
 
-// Suit returns the suit of a standard card, or -1 for the Joker.
+// Suit returns the suit of a standard card, or -1 for the Joker or invalid cards.
 func (c Card) Suit() Suit {
-	if c == JokerCard || c < 0 {
+	if c == JokerCard || c < 0 || int(c) >= DeckSize {
 		return -1
 	}
 	return Suit(int(c) / 13)
 }
 
-// Rank returns the rank of a standard card, or -1 for the Joker.
+// Rank returns the rank of a standard card, or -1 for the Joker or invalid cards.
 func (c Card) Rank() Rank {
-	if c == JokerCard || c < 0 {
+	if c == JokerCard || c < 0 || int(c) >= DeckSize {
 		return -1
 	}
 	return Rank(int(c) % 13)
@@ -91,7 +91,7 @@ func (c Card) Rank() Rank {
 
 // IsPointCard reports whether c is one of the 20 scoring cards (10, J, Q, K, A).
 func (c Card) IsPointCard() bool {
-	if c == JokerCard || c < 0 {
+	if c == JokerCard || c < 0 || int(c) >= DeckSize {
 		return false
 	}
 	return c.Rank() >= Rank10
@@ -145,6 +145,9 @@ func NewDeck() []Card {
 
 // ShuffleDeck returns a freshly shuffled 53-card deck using rng.
 func ShuffleDeck(rng *rand.Rand) []Card {
+	if rng == nil {
+		rng = rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
+	}
 	deck := NewDeck()
 	for i := len(deck) - 1; i > 0; i-- {
 		j := rng.IntN(i + 1)
@@ -205,13 +208,21 @@ func SortHand(cards []Card, giruda Suit) []Card {
 		return 2
 	}
 
+	suitPriority := func(c Card) int {
+		s := c.Suit()
+		if s < 0 || int(s) >= len(suitPri) {
+			return len(suitPri) + 1
+		}
+		return suitPri[s]
+	}
+
 	sort.Slice(out, func(i, j int) bool {
 		a, b := out[i], out[j]
 		sa, sb := specialRank(a), specialRank(b)
 		if sa != sb {
 			return sa < sb
 		}
-		pa, pb := suitPri[a.Suit()], suitPri[b.Suit()]
+		pa, pb := suitPriority(a), suitPriority(b)
 		if pa != pb {
 			return pa < pb
 		}

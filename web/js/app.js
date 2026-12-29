@@ -1,8 +1,8 @@
 // Mighty (마이티) — Main Game Controller (Go WASM Worker + WebGL2 + SVG Cards + Bilingual Guide)
 
-import { TableGL } from './webgl/table-gl.js?v=20261228f';
-import { sound } from './audio/sound.js?v=20261228f';
-import { bgm } from './audio/bgm.js?v=20261228f';
+import { TableGL } from './webgl/table-gl.js?v=20261229a';
+import { sound } from './audio/sound.js?v=20261229a';
+import { bgm } from './audio/bgm.js?v=20261229a';
 import {
   SUIT_SPADES,
   SUIT_DIAMONDS,
@@ -18,10 +18,10 @@ import {
   getJokerCallCard,
   formatCardText,
   createCardElement,
-} from './ui/cards-svg.js?v=20261228f';
-import { GuideController, renderCardTracker } from './ui/guide.js?v=20261228f';
-import { pickMightyBanter } from './ui/banter.js?v=20261228f';
-import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261228f';
+} from './ui/cards-svg.js?v=20261229a';
+import { GuideController, renderCardTracker } from './ui/guide.js?v=20261229a';
+import { pickMightyBanter } from './ui/banter.js?v=20261229a';
+import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261229a';
 
 const STORAGE_KEY = 'mighty_prefs_v1';
 const SESSION_KEY = 'mighty_session_v1';
@@ -49,7 +49,7 @@ const PACE_MS = {
 // ==================== WASM WORKER RPC CLIENT ====================
 class WasmEngineClient {
   constructor() {
-    this.worker = new Worker('./js/wasm-worker.js?v=20261228b');
+    this.worker = new Worker('./js/wasm-worker.js?v=20261229a');
     this.nextId = 1;
     this.pending = new Map();
     this.fatalError = null;
@@ -159,6 +159,7 @@ class MightyApp {
     this.bannerTimer = 0;
     this.lastAiAdaptation = null;
     this.renderedTrickCards = new Map();
+    this.modalReturnFocus = null;
 
     this.guide = new GuideController(
       document.getElementById('guide-modal'),
@@ -246,7 +247,8 @@ class MightyApp {
         url.searchParams.delete('tab');
       }
       const next = url.toString();
-      const stateObj = view ? { appView: view, tab: tab || null } : null;
+      const pushed = push ? true : !!window.history.state?.pushed;
+      const stateObj = view ? { appView: view, tab: tab || null, pushed } : null;
       if (push && next !== window.location.href) {
         window.history.pushState(stateObj, '', next);
       } else if (next !== window.location.href || (view && window.history.state?.appView !== view)) {
@@ -262,14 +264,57 @@ class MightyApp {
     );
   }
 
+  isOverlayBlockingGameplay() {
+    return (
+      this.isAnyPageViewOpen() ||
+      document.getElementById('welcome-modal').classList.contains('open')
+    );
+  }
+
+  isAnyDialogOpen() {
+    if (this.isOverlayBlockingGameplay()) return true;
+    return document.getElementById('result-modal').classList.contains('open');
+  }
+
+  syncAppInert() {
+    const appEl = document.getElementById('app');
+    if (appEl) appEl.inert = this.isAnyDialogOpen();
+  }
+
+  focusModalContainer(containerEl) {
+    if (!containerEl) return;
+    const focusable = containerEl.querySelector(
+      'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    if (focusable && typeof focusable.focus === 'function') {
+      requestAnimationFrame(() => focusable.focus({ preventScroll: true }));
+    }
+  }
+
+  restoreFocusIfClosed() {
+    this.syncAppInert();
+    if (!this.isAnyDialogOpen() && this.modalReturnFocus) {
+      const target = this.modalReturnFocus;
+      this.modalReturnFocus = null;
+      if (target.isConnected && typeof target.focus === 'function') {
+        requestAnimationFrame(() => target.focus({ preventScroll: true }));
+      }
+    }
+  }
+
   openPageView(view, tab = null, { fromHistory = false } = {}) {
     const wasOpen = this.isAnyPageViewOpen();
+    if (!this.isAnyDialogOpen() && document.activeElement instanceof HTMLElement) {
+      this.modalReturnFocus = document.activeElement;
+    }
     if (view === 'guide') {
       document.getElementById('settings-modal').classList.remove('open');
       this.guide.open(tab || 'basics');
       if (!fromHistory) {
         this.syncViewToUrl('guide', this.guide.activeTab, { push: !wasOpen });
       }
+      this.syncAppInert();
+      this.focusModalContainer(document.getElementById('guide-modal'));
     } else if (view === 'settings') {
       this.guide.close({ silent: true });
       const el = document.getElementById('settings-modal');
@@ -278,6 +323,8 @@ class MightyApp {
       if (!fromHistory) {
         this.syncViewToUrl('settings', null, { push: !wasOpen });
       }
+      this.syncAppInert();
+      this.focusModalContainer(el);
     }
   }
 
@@ -286,13 +333,18 @@ class MightyApp {
     const hadGuide = this.guide.isOpen();
     document.getElementById('settings-modal').classList.remove('open');
     if (hadGuide) this.guide.close();
+    this.restoreFocusIfClosed();
     if (!hadSettings && !hadGuide) return;
     if (!fromHistory) {
-      if (!replaceOnly && window.history.state?.appView) {
+      if (!replaceOnly && window.history.state?.pushed === true) {
         window.history.back();
       } else {
         this.syncViewToUrl(null, null, { push: false });
       }
+    }
+    if (hadSettings && !this.isOverlayBlockingGameplay()) {
+      this.advanceBotsIfNeeded();
+      this.maybeAutoCoach();
     }
   }
 
@@ -327,9 +379,41 @@ class MightyApp {
       dealer: 0,
     };
     const urlLang = this.getUrlLang();
+    const asInt = (v, fallback, min, max) => {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.max(min, Math.min(max, Math.trunc(n)));
+    };
+    const sanitizeScores = (arr) => {
+      if (!Array.isArray(arr) || arr.length !== 5) return [...defaults.cumulativeScores];
+      return arr.map((v) => asInt(v, 0, -99999, 99999));
+    };
+    const sanitize = (raw) => {
+      const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+      return {
+        lang: s.lang === 'ko' ? 'ko' : 'en',
+        difficulty: ['adaptive', 'casual', 'club', 'master'].includes(s.difficulty) ? s.difficulty : defaults.difficulty,
+        aiLevel: asInt(s.aiLevel, defaults.aiLevel, 0, 100),
+        autoCoach: Boolean(s.autoCoach),
+        fourColor: Boolean(s.fourColor),
+        showBadges: typeof s.showBadges === 'boolean' ? s.showBadges : defaults.showBadges,
+        showHints: typeof s.showHints === 'boolean' ? s.showHints : defaults.showHints,
+        twoTapPlay: Boolean(s.twoTapPlay),
+        crtOn: Boolean(s.crtOn),
+        bgmOn: typeof s.bgmOn === 'boolean' ? s.bgmOn : defaults.bgmOn,
+        soundOn: typeof s.soundOn === 'boolean' ? s.soundOn : defaults.soundOn,
+        speed: ['relaxed', 'normal', 'brisk'].includes(s.speed) ? s.speed : defaults.speed,
+        minSuitedBid: Number(s.minSuitedBid) === 14 ? 14 : 13,
+        noFirstTrickMighty: Boolean(s.noFirstTrickMighty),
+        hasVisited: Boolean(s.hasVisited),
+        cumulativeScores: sanitizeScores(s.cumulativeScores),
+        roundNumber: asInt(s.roundNumber, defaults.roundNumber, 1, 99999),
+        dealer: asInt(s.dealer, defaults.dealer, 0, 4),
+      };
+    };
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-      const merged = { ...defaults, ...saved };
+      const merged = sanitize(saved);
       if (urlLang) {
         merged.lang = urlLang;
         try {
@@ -338,6 +422,7 @@ class MightyApp {
       }
       return merged;
     } catch {
+      try { localStorage.removeItem(STORAGE_KEY); } catch {}
       if (urlLang) defaults.lang = urlLang;
       return defaults;
     }
@@ -374,8 +459,27 @@ class MightyApp {
       const raw = localStorage.getItem(SESSION_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      if (parsed?.v !== 1 || !parsed.state || !Array.isArray(parsed.state.hands) || parsed.state.hands.length !== 5) {
+      const st = parsed?.state;
+      const validPhases = ['bidding', 'kitty', 'friend', 'playing', 'round_end'];
+      if (
+        parsed?.v !== 1 ||
+        !st ||
+        typeof st !== 'object' ||
+        !validPhases.includes(st.phase) ||
+        !Array.isArray(st.hands) ||
+        st.hands.length !== 5 ||
+        !Array.isArray(st.cumulativeScores) ||
+        st.cumulativeScores.length !== 5 ||
+        !Array.isArray(st.tricksWonCount) ||
+        st.tricksWonCount.length !== 5
+      ) {
         return null;
+      }
+      if (st.phase === 'round_end' && !st.result) return null;
+      for (const h of st.hands) {
+        if (!Array.isArray(h) || h.some((c) => !Number.isInteger(c) || c < 0 || c >= 53)) {
+          return null;
+        }
       }
       return parsed;
     } catch {
@@ -398,16 +502,20 @@ class MightyApp {
   }
 
   async boot() {
+    const overlay = document.getElementById('loading-overlay');
     try {
       await this.engine.waitReady();
-      document.getElementById('loading-overlay').classList.add('fade-out');
 
       if (!this.prefs.hasVisited) {
         this.openModal('welcome-modal');
         await this.startNewRound({ silent: true, pauseBots: true });
         this.applyUrlView({ fromHistory: true });
+        overlay.classList.add('fade-out');
         return;
       }
+
+      // Apply deep-linked URL view BEFORE bots start so bots pause while Guide/Settings is open
+      this.applyUrlView({ fromHistory: true });
 
       // Restore exact in-progress hand (or round-end summary) after reload / close & reopen
       const saved = this.loadSession();
@@ -415,7 +523,10 @@ class MightyApp {
         try {
           const resp = await this.engine.call({ op: 'analyzeHuman', state: saved.state });
           this.tutorialMode = !!saved.tutorialMode;
-          this.roundCommitted = !!saved.roundCommitted;
+          this.roundCommitted =
+            saved.state.phase === 'round_end'
+              ? saved.roundCommitted !== false
+              : false;
           this.kittyNewCards = new Set(Array.isArray(saved.kittyNewCards) ? saved.kittyNewCards : []);
           this.lastAiAdaptation = saved.lastAiAdaptation || null;
           this.ingestResponse({ ...resp, state: saved.state });
@@ -437,17 +548,20 @@ class MightyApp {
             this.advanceBotsIfNeeded();
             this.maybeAutoCoach();
           }
-          this.applyUrlView({ fromHistory: true });
+          overlay.classList.add('fade-out');
           return;
         } catch {
           this.clearSession();
         }
       }
 
-      await this.startNewRound({ silent: true, pauseBots: false });
-      this.applyUrlView({ fromHistory: true });
+      await this.startNewRound({ silent: true, pauseBots: this.isOverlayBlockingGameplay() });
+      overlay.classList.add('fade-out');
     } catch (err) {
-      document.getElementById('loading-text').textContent = `Engine error: ${err.message}`;
+      overlay.classList.remove('fade-out');
+      document.getElementById('loading-text').textContent = t(this.prefs.lang, 'bannerEngineError', {
+        msg: err.message,
+      });
     }
   }
 
@@ -458,14 +572,19 @@ class MightyApp {
     });
 
     // Unlock shared Web Audio (SFX + Public Domain BGM) on trusted iOS Safari gestures (touchend / click)
+    const unlockEvents = ['touchend', 'click', 'keydown'];
     const unlockAudio = () => {
       sound.unlock(true);
       if (this.prefs.bgmOn) bgm.unlock();
+      if (sound.ctx?.state === 'running' && sound.iosSessionPrimed) {
+        for (const ev of unlockEvents) {
+          window.removeEventListener(ev, unlockAudio, { capture: true });
+        }
+      }
     };
-    window.addEventListener('touchend', unlockAudio, { capture: true, passive: true });
-    window.addEventListener('click', unlockAudio, { capture: true, passive: true });
-    window.addEventListener('pointerdown', unlockAudio, { capture: true, passive: true });
-    window.addEventListener('keydown', unlockAudio, { capture: true, passive: true });
+    for (const ev of unlockEvents) {
+      window.addEventListener(ev, unlockAudio, { capture: true, passive: true });
+    }
 
     // Top HUD controls
     document.getElementById('btn-brand').addEventListener('click', () => this.openModal('welcome-modal'));
@@ -579,11 +698,15 @@ class MightyApp {
       if (this.state && !this.tutorialMode && (this.state.phase !== 'playing' || (this.state.trickNumber === 1 && (this.state.currentTrick || []).length === 0))) {
         this.state.rules = { ...(this.state.rules || {}), noFirstTrickMighty: !!e.target.checked };
         this.saveSession();
-        const resp = await this.engine.call({ op: 'analyzeHuman', state: this.state });
-        if (resp?.ok) {
-          this.legal = resp.legal || this.legal;
-          this.progress = resp.progress || this.progress;
-          this.dealMissEligible = !!resp.dealMissEligible;
+        try {
+          const resp = await this.engine.call({ op: 'analyzeHuman', state: this.state });
+          if (resp?.ok) {
+            this.legal = resp.legal || this.legal;
+            this.progress = resp.progress || this.progress;
+            this.dealMissEligible = !!resp.dealMissEligible;
+          }
+        } catch (err) {
+          this.showBanner(t(this.prefs.lang, 'bannerEngineError', { msg: err.message }), 'crimson', 2400);
         }
         this.render();
       }
@@ -702,11 +825,17 @@ class MightyApp {
           this.closePageView();
           return;
         }
-        if (this.prefs.hasVisited) this.closeModal('welcome-modal');
+        if (this.prefs.hasVisited && document.getElementById('welcome-modal').classList.contains('open')) {
+          this.closeModal('welcome-modal');
+          this.advanceBotsIfNeeded();
+          this.maybeAutoCoach();
+        }
         const tracker = document.getElementById('tracker-drawer');
         if (tracker && !tracker.classList.contains('hidden')) {
           tracker.classList.add('hidden');
-          document.getElementById('btn-tracker')?.classList.remove('active');
+          const tBtn = document.getElementById('btn-tracker');
+          tBtn?.classList.remove('active');
+          tBtn?.setAttribute('aria-expanded', 'false');
         }
         if (this.pendingJokerCard !== null || this.pendingJokerCallCard !== null) {
           this.pendingJokerCard = null;
@@ -721,7 +850,14 @@ class MightyApp {
   }
 
   openModal(id) {
-    document.getElementById(id).classList.add('open');
+    if (!this.isAnyDialogOpen() && document.activeElement instanceof HTMLElement) {
+      this.modalReturnFocus = document.activeElement;
+    }
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.add('open');
+    this.syncAppInert();
+    this.focusModalContainer(el);
   }
 
   updateBgmTrackLabel() {
@@ -733,7 +869,8 @@ class MightyApp {
   }
 
   closeModal(id) {
-    document.getElementById(id).classList.remove('open');
+    document.getElementById(id)?.classList.remove('open');
+    this.restoreFocusIfClosed();
   }
 
   setLanguage(lang) {
@@ -864,17 +1001,35 @@ class MightyApp {
 
     const speedNames = { relaxed: t(L, 'speedRelaxed'), normal: t(L, 'speedNormal'), brisk: t(L, 'speedBrisk') };
     document.querySelectorAll('#settings-speed-seg button').forEach((b) => {
+      const active = b.dataset.speed === this.prefs.speed;
       b.textContent = speedNames[b.dataset.speed];
-      b.classList.toggle('active', b.dataset.speed === this.prefs.speed);
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
     const minBidPref = this.prefs.minSuitedBid === 14 ? 14 : 13;
     document.querySelectorAll('#settings-minbid-seg button').forEach((b) => {
-      b.classList.toggle('active', Number(b.dataset.minbid) === minBidPref);
+      const active = Number(b.dataset.minbid) === minBidPref;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
     document.getElementById('chk-no-t1-mighty').checked = !!this.prefs.noFirstTrickMighty;
     document.querySelectorAll('#settings-lang-seg button').forEach((b) => {
-      b.classList.toggle('active', b.dataset.lang === L);
+      const active = b.dataset.lang === L;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+    document.querySelectorAll('#welcome-diff-seg button, #settings-diff-seg button').forEach((b) => {
+      b.setAttribute('aria-pressed', b.classList.contains('active') ? 'true' : 'false');
+    });
+    document.getElementById('btn-bgm')?.setAttribute('aria-pressed', this.prefs.bgmOn ? 'true' : 'false');
+    document.getElementById('btn-mute')?.setAttribute('aria-pressed', this.prefs.soundOn ? 'true' : 'false');
+    document.getElementById('gauge-pips')?.setAttribute('aria-label', t(L, 'ariaPointsGauge'));
+    document.getElementById('gauge-trick-dots')?.setAttribute('aria-label', t(L, 'ariaTricksBar'));
+    document.getElementById('match-standings')?.setAttribute('aria-label', t(L, 'ariaMatchStandings'));
+    document.getElementById('mobile-team-strip')?.setAttribute('aria-label', t(L, 'ariaTeamScoreboard'));
+    document.getElementById('player-hand')?.setAttribute('aria-label', t(L, 'ariaYourHand'));
+    document.getElementById('guide-tabs')?.setAttribute('aria-label', t(L, 'ariaGuideSections'));
+    document.getElementById('result-modal')?.setAttribute('aria-label', t(L, 'ariaRoundSummary'));
 
     document.getElementById('chk-four-color').checked = this.prefs.fourColor;
     document.getElementById('chk-badges').checked = this.prefs.showBadges;
@@ -907,6 +1062,7 @@ class MightyApp {
     const btn = document.getElementById('btn-tracker');
     const open = el.classList.toggle('hidden') === false;
     btn.classList.toggle('active', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (open) renderCardTracker(el, this.state, this.prefs.lang, this.prefs.fourColor);
   }
 
@@ -1154,7 +1310,7 @@ class MightyApp {
     this.syncCoachButtonState();
     if (!this.prefs.autoCoach && !this.tutorialMode) return;
     if (!this.isCoachTurnReady()) return;
-    if (document.getElementById('welcome-modal').classList.contains('open')) return;
+    if (this.isOverlayBlockingGameplay()) return;
     const key = this.getCoachTurnKey();
     if (!key || this.coachTurnKey === key || this.coachDismissedTurnKey === key || this.coachPending) return;
     this.coachRevealed = true;
@@ -1188,16 +1344,26 @@ class MightyApp {
     this.hideCoach();
     this.closeModal('result-modal');
 
-    const resp = await this.engine.call({
-      op: 'newRound',
-      dealer: this.prefs.dealer,
-      roundNumber: this.prefs.roundNumber,
-      cumulativeScores: this.prefs.cumulativeScores,
-      rules: {
-        minSuitedBid: this.prefs.minSuitedBid === 14 ? 14 : 13,
-        noFirstTrickMighty: !!this.prefs.noFirstTrickMighty,
-      },
-    });
+    const tok = this.runToken;
+    let resp;
+    try {
+      resp = await this.engine.call({
+        op: 'newRound',
+        dealer: this.prefs.dealer,
+        roundNumber: this.prefs.roundNumber,
+        cumulativeScores: this.prefs.cumulativeScores,
+        rules: {
+          minSuitedBid: this.prefs.minSuitedBid === 14 ? 14 : 13,
+          noFirstTrickMighty: !!this.prefs.noFirstTrickMighty,
+        },
+      });
+    } catch (err) {
+      if (tok === this.runToken) {
+        this.showBanner(t(this.prefs.lang, 'bannerEngineError', { msg: err.message }), 'crimson', 3200);
+      }
+      return;
+    }
+    if (tok !== this.runToken) return;
     this.ingestResponse(resp);
     this.initBidDefaults();
     if (!silent) sound.cardDeal();
@@ -1234,7 +1400,17 @@ class MightyApp {
     this.hideCoach();
     this.closeModal('result-modal');
 
-    const resp = await this.engine.call({ op: 'newTutorial' });
+    const tok = this.runToken;
+    let resp;
+    try {
+      resp = await this.engine.call({ op: 'newTutorial' });
+    } catch (err) {
+      if (tok === this.runToken) {
+        this.showBanner(t(this.prefs.lang, 'bannerEngineError', { msg: err.message }), 'crimson', 3200);
+      }
+      return;
+    }
+    if (tok !== this.runToken) return;
     this.ingestResponse(resp);
     this.bidSuit = SUIT_HEARTS;
     this.bidAmt = 14;
@@ -1670,6 +1846,10 @@ class MightyApp {
       this.freezeDisplayProgress = this.progress;
       this.trickFreeze = completed;
       this.ingestResponse(resp);
+      // Commit Trick 10 round stats immediately (before sweep sleep) so reloading or navigating mid-sweep never drops scores!
+      if (nextState.phase === 'round_end') {
+        this.commitRoundEndStats();
+      }
       this.render();
 
       const pace = PACE_MS[this.prefs.speed] || PACE_MS.normal;
@@ -1734,7 +1914,7 @@ class MightyApp {
 
   // ==================== AUTOMATED BOT LOOP (IN GO WASM WORKER) ====================
   async advanceBotsIfNeeded() {
-    if (this.botBusy || !this.state || this.trickFreeze || this.redealPending) return;
+    if (this.botBusy || !this.state || this.trickFreeze || this.redealPending || this.isOverlayBlockingGameplay()) return;
     if (this.state.phase === 'round_end') return;
     if (this.state.currentPlayer === 0) return;
 
@@ -1749,7 +1929,8 @@ class MightyApp {
         this.state.phase !== 'round_end' &&
         this.state.currentPlayer !== 0 &&
         !this.trickFreeze &&
-        !this.redealPending
+        !this.redealPending &&
+        !this.isOverlayBlockingGameplay()
       ) {
         const p = this.state.currentPlayer;
         this.render(); // Show active highlight + "thinking..." hint
@@ -1823,6 +2004,10 @@ class MightyApp {
           if (tok !== this.runToken) return;
           continue;
         }
+      }
+    } catch (err) {
+      if (tok === this.runToken) {
+        this.showBanner(t(this.prefs.lang, 'bannerEngineError', { msg: err.message }), 'crimson', 3200);
       }
     } finally {
       if (tok === this.runToken) {
@@ -1921,6 +2106,11 @@ class MightyApp {
       this.coachCacheSig = sig;
       this.coachCacheDecision = dec;
       this.renderCoachDecision(dec, { silent });
+    } catch (err) {
+      if (reqId === this.coachRequestId && tok === this.runToken) {
+        this.coachRevealed = false;
+        this.showBanner(t(this.prefs.lang, 'bannerEngineError', { msg: err.message }), 'crimson', 2400);
+      }
     } finally {
       if (reqId === this.coachRequestId) {
         this.coachPending = false;
@@ -1952,6 +2142,10 @@ class MightyApp {
   commitRoundEndStats() {
     const res = this.state?.result;
     if (!res || this.roundCommitted) return;
+    if (!this.tutorialMode && this.prefs.roundNumber > this.state.roundNumber) {
+      this.roundCommitted = true;
+      return;
+    }
     this.roundCommitted = true;
 
     const humanDelta = res.deltas[0];
@@ -2715,12 +2909,20 @@ class MightyApp {
       if (this.renderedStagedCard !== staged) {
         stagedEl.classList.add('card-just-staged');
       }
+      stagedEl.setAttribute('role', 'button');
+      stagedEl.setAttribute('tabindex', '0');
       stagedEl.setAttribute('aria-label', `${formatCardText(staged, L)} — ${t(L, 'stageTapToPlay')}`);
       const commit = (e) => {
         e.stopPropagation();
         this.commitStagedCard();
       };
       stagedEl.addEventListener('click', commit);
+      stagedEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          commit(e);
+        }
+      });
       slot0.appendChild(stagedEl);
 
       const tagBtn = document.createElement('button');

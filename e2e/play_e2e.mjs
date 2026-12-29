@@ -53,6 +53,11 @@ const MIME_TYPES = {
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.ico': 'image/x-icon',
+  '.pdf': 'application/pdf',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
 };
 
 function startStaticServer(dir) {
@@ -97,7 +102,9 @@ class CDPBrowser {
     this.nextId = 1;
     this.pending = new Map();
     this.consoleErrors = [];
+    this.consoleWarnings = [];
     this.pageExceptions = [];
+    this.workerErrors = [];
     this.failedRequests = [];
 
     ws.onmessage = (ev) => {
@@ -109,25 +116,43 @@ class CDPBrowser {
         else resolve(msg.result);
         return;
       }
+      if (msg.method === 'Target.attachedToTarget') {
+        const sid = msg.params?.sessionId;
+        if (sid) {
+          this.send('Runtime.enable', {}, sid).catch(() => {});
+        }
+        return;
+      }
+      const fromWorker = !!msg.sessionId;
       if (msg.method === 'Runtime.exceptionThrown') {
         const d = msg.params.exceptionDetails;
-        this.pageExceptions.push(`${d.text || 'Exception'} ${d.exception?.description || ''}`.trim());
-      } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
-        this.consoleErrors.push(msg.params.args.map((a) => a.value ?? a.description ?? '').join(' '));
+        const text = `${d.text || 'Exception'} ${d.exception?.description || ''}`.trim();
+        if (fromWorker) this.workerErrors.push(`Worker exception: ${text}`);
+        else this.pageExceptions.push(text);
+      } else if (msg.method === 'Runtime.consoleAPICalled') {
+        const text = msg.params.args.map((a) => a.value ?? a.description ?? '').join(' ');
+        if (msg.params.type === 'error') {
+          if (fromWorker) this.workerErrors.push(`Worker console.error: ${text}`);
+          else this.consoleErrors.push(text);
+        } else if (msg.params.type === 'warning') {
+          if (fromWorker) this.workerErrors.push(`Worker console.warn: ${text}`);
+          else this.consoleWarnings.push(text);
+        }
       } else if (msg.method === 'Network.responseReceived') {
         const resp = msg.params.response;
-        if (resp.status >= 400 && !resp.url.endsWith('/favicon.ico')) {
+        if (resp.status >= 400) {
           this.failedRequests.push(`HTTP ${resp.status} ${resp.url}`);
         }
       }
     };
   }
 
-  send(method, params = {}) {
+  send(method, params = {}, sessionId = null) {
     const id = this.nextId++;
+    const payload = sessionId ? { id, sessionId, method, params } : { id, method, params };
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      this.ws.send(JSON.stringify({ id, method, params }));
+      this.ws.send(JSON.stringify(payload));
     });
   }
 
@@ -555,6 +580,7 @@ async function runSuite() {
 
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
+    await cdp.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
     await cdp.send('Network.enable');
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false });
 
@@ -649,10 +675,50 @@ async function runSuite() {
     await cdp.click('#btn-tracker');
     await cdp.click('#btn-lang'); // back to English
 
-    console.log('✓ [5/5] Verified 5-Tab Guide, Giruda Mighty/Joker-Call shifts, 4-Color Deck, Card Tracker, and EN ↔ 한국어');
+    console.log('✓ [5/7] Verified 5-Tab Guide, Giruda Mighty/Joker-Call shifts, 4-Color Deck, Card Tracker, and EN ↔ 한국어');
+
+    // TEST 5: Offline PDFs, House Rules Settings, & Deep-linked Guide Back Navigation Safety
+    const pdfStatuses = await cdp.eval(`Promise.all([
+      fetch('./assets/mighty-offline-kit-en.pdf').then(r => r.status),
+      fetch('./assets/mighty-offline-kit-ko.pdf').then(r => r.status),
+    ])`);
+    assert(pdfStatuses[0] === 200 && pdfStatuses[1] === 200, `Offline PDFs failed: ${JSON.stringify(pdfStatuses)}`);
+
+    const deepUrl = `${targetUrl}?view=guide&tab=tactics`;
+    await cdp.send('Page.navigate', { url: deepUrl });
+    await cdp.waitFor(`window.__mightyApp && document.getElementById('guide-modal')?.classList.contains('open')`, 'Deep-linked guide open');
+    await cdp.eval(`document.querySelectorAll('.guide-tab')[4].click()`);
+    await sleep(100);
+    await cdp.click('#btn-guide-close');
+    await sleep(150);
+    const afterBack = await cdp.eval(`({
+      href: window.location.href,
+      guideOpen: document.getElementById('guide-modal').classList.contains('open'),
+      hasApp: !!window.__mightyApp,
+    })`);
+    assert(afterBack.hasApp && !afterBack.guideOpen && !afterBack.href.includes('view=guide'), `Deep-linked Back broke navigation: ${JSON.stringify(afterBack)}`);
+    console.log('✓ [6/7] Verified EN/KO offline PDFs and deep-link Guide Back navigation');
+
+    // TEST 6: Corrupted localStorage Self-Healing Recovery
+    await cdp.eval(`(() => {
+      localStorage.setItem('mighty_prefs_v1', '{"lang":"fr","difficulty":"broken","dealer":"x","cumulativeScores":"bad","hasVisited":true}');
+      localStorage.setItem('mighty_session_v1', '{"v":1,"state":{"phase":"playing","hands":[[999],[],[],[],[]]}}');
+    })()`);
+    await cdp.send('Page.reload', { ignoreCache: true });
+    await cdp.waitFor(`window.__mightyApp && document.getElementById('loading-overlay')?.classList.contains('fade-out')`, 'Corrupt storage recovery');
+    const healed = await cdp.eval(`({
+      lang: window.__mightyApp.prefs.lang,
+      diff: window.__mightyApp.prefs.difficulty,
+      scoresLen: window.__mightyApp.prefs.cumulativeScores.length,
+      handLen: window.__mightyApp.state?.hands?.[0]?.length || 0,
+    })`);
+    assert(healed.lang === 'en' && healed.diff === 'adaptive' && healed.scoresLen === 5 && healed.handLen === 10, `Corrupt storage did not self-heal: ${JSON.stringify(healed)}`);
+    console.log('✓ [7/7] Verified corrupted localStorage self-healing boot recovery');
 
     assert(cdp.consoleErrors.length === 0, `Console errors detected:\n${cdp.consoleErrors.join('\n')}`);
+    assert(cdp.consoleWarnings.length === 0, `Console warnings detected:\n${cdp.consoleWarnings.join('\n')}`);
     assert(cdp.pageExceptions.length === 0, `Page exceptions detected:\n${cdp.pageExceptions.join('\n')}`);
+    assert(cdp.workerErrors.length === 0, `Web Worker errors detected:\n${cdp.workerErrors.join('\n')}`);
     assert(cdp.failedRequests.length === 0, `Failed HTTP requests:\n${cdp.failedRequests.join('\n')}`);
 
     console.log('\nALL REAL-WORLD HUMAN-PLAY E2E TESTS PASSED WITH ZERO ERRORS!\n');

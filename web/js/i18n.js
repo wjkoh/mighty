@@ -1,5 +1,5 @@
 // Mighty — English (default) & Korean (한국어) Localization Dictionary
-import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261228e';
+import { SUIT_SYMBOLS, formatCardText } from './ui/cards-svg.js?v=20261229a';
 
 export const SUIT_NAMES = {
   en: ['Spades', 'Diamonds', 'Hearts', 'Clubs', 'No-Giruda'],
@@ -153,6 +153,7 @@ export const STRINGS = {
     bannerFriendReveal: '{name} revealed as the Friend!',
     bannerResumed: 'Resumed Round {round}',
     bannerReset: 'Scores reset · Round 1 dealt',
+    bannerEngineError: 'Engine error: {msg}',
     bannerTrickWon: '{name} won Trick {n} (+{pts} pts)',
     bannerTrickWonOne: '{name} won Trick {n} (+1 pt)',
     bannerTrickWonZero: '{name} won Trick {n}',
@@ -223,6 +224,13 @@ export const STRINGS = {
     btnResetScores: 'Reset Scores',
     footerAuthor: 'Built by Woojong Koh',
     footerOpenSource: 'GitHub',
+    ariaPointsGauge: 'Points captured this round',
+    ariaTricksBar: 'Tricks taken this round',
+    ariaMatchStandings: 'Cumulative match standings',
+    ariaTeamScoreboard: 'Team scoreboard',
+    ariaYourHand: 'Your hand',
+    ariaGuideSections: 'Guide sections',
+    ariaRoundSummary: 'Round summary',
 
     // Card Tracker Drawer
     trackerTitle: 'Card Tracker',
@@ -419,6 +427,7 @@ export const STRINGS = {
     bannerFriendReveal: '{name}, 프렌드 공개!',
     bannerResumed: '{round}라운드 이어서 진행',
     bannerReset: '점수 초기화 · 새 1라운드 시작',
+    bannerEngineError: '엔진 오류: {msg}',
     bannerTrickWon: '{name}, {n}트릭 획득 (+{pts}점)',
     bannerTrickWonOne: '{name}, {n}트릭 획득 (+1점)',
     bannerTrickWonZero: '{name}, {n}트릭 획득',
@@ -489,6 +498,13 @@ export const STRINGS = {
     btnResetScores: '점수 초기화',
     footerAuthor: '제작: Woojong Koh',
     footerOpenSource: 'GitHub',
+    ariaPointsGauge: '이번 라운드 획득 점수',
+    ariaTricksBar: '이번 라운드 획득 트릭',
+    ariaMatchStandings: '누적 매치 순위',
+    ariaTeamScoreboard: '팀 점수판',
+    ariaYourHand: '내 손패',
+    ariaGuideSections: '가이드 목차',
+    ariaRoundSummary: '라운드 결과',
 
     // Card Tracker Drawer
     trackerTitle: '카드 기록',
@@ -540,7 +556,7 @@ export const STRINGS = {
     tutStepKitty: '2단계 (바닥패): ♥J, ♣10, ♦Q를 받았습니다. ♦10, ♦Q, ♦4를 버려 2점을 확보하고 다이아를 비우세요.',
     tutStepFriend: '3단계 (프렌드): 조커와 하트 6장은 있지만 마이티(♠A)가 없습니다. ♠A를 프렌드로 지목하세요.',
     tutStepTrick1: '4단계 (초구): 주공은 초구에 기루다를 낼 수 없고 조커 힘도 0입니다. ♠K나 ♣10으로 시작하세요.',
-    tutStepMidgame: '5단계 (실전): 2~9트릭에 ♥A와 ♥K로 기루다를 빼고, 조커로 점수를 모으며 누가 ♠A를 내는지 보세요. AI 코치도 활용해 보세요.',
+    tutStepMidgame: '5단계 (실전): 2~9트릭에 ♥A와 ♥K로 기루다를 빼고, 조커로 점수를 모으며 누가 ♠A를 내는지 보세요. 필요하면 힌트 버튼을 눌러 보세요.',
     tutStepComplete: '튜토리얼 완료. 이제 실전 한 판에 도전해 보세요.',
   },
 };

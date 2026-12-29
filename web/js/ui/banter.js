@@ -8,8 +8,8 @@ import {
   JOKER_ID,
   getMightyCard,
   formatCardText,
-} from './cards-svg.js?v=20261228f';
-import { SUIT_NAMES, BOT_NAMES } from '../i18n.js?v=20261228f';
+} from './cards-svg.js?v=20261229a';
+import { SUIT_NAMES, BOT_NAMES } from '../i18n.js?v=20261229a';
 
 // Seats: 1 = Mina, 2 = Junho, 3 = Sora, 4 = Taehyun
 const POKE_LINES = {
@@ -197,9 +197,9 @@ export function pickMightyBanter(seat, ctx, lang = 'en') {
       urgent.push(mLines[seat]);
     } else if (s.trickJokerCallActive) {
       const jcLines = {
-        1: isKo ? '조커 콜! 조커 가진 분 긴장되시겠어요!' : 'Joker Call! Someone is sweating right now!',
-        2: isKo ? '조커 콜 들어왔다! 꼼짝 마라!' : 'Joker Call! Nowhere to hide!',
-        3: isKo ? '날카로운 조커 콜이네요.' : 'Sharp Joker Call.',
+        1: isKo ? '조커콜! 조커 가진 분 긴장되시겠어요!' : 'Joker Call! Someone is sweating right now!',
+        2: isKo ? '조커콜 들어왔다! 꼼짝 마라!' : 'Joker Call! Nowhere to hide!',
+        3: isKo ? '날카로운 조커콜이네요.' : 'Sharp Joker Call.',
         4: isKo ? '조커 사냥 타이밍이 정확하네요.' : 'Textbook Joker Call timing.',
       };
       urgent.push(jcLines[seat]);

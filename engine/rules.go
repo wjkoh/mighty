@@ -883,6 +883,55 @@ func ResolveTrickWinnerIndex(plays []TrickPlay, giruda Suit, trickNumber int, le
 	return 0
 }
 
+// ValidateState checks basic structural invariants on a State deserialized from untrusted input.
+func ValidateState(s *State) error {
+	if s == nil {
+		return errors.New("state required")
+	}
+	if s.Dealer < 0 || s.Dealer >= NumPlayers {
+		return fmt.Errorf("invalid dealer seat: %d", s.Dealer)
+	}
+	if s.Giruda < SuitSpades || s.Giruda > SuitNoTrump {
+		return fmt.Errorf("invalid giruda suit: %d", s.Giruda)
+	}
+	switch s.Phase {
+	case PhaseBidding, PhaseKitty, PhaseFriend, PhasePlaying:
+		if s.CurrentPlayer < 0 || s.CurrentPlayer >= NumPlayers {
+			return fmt.Errorf("invalid current player: %d", s.CurrentPlayer)
+		}
+	case PhaseRoundEnd:
+		if s.CurrentPlayer != -1 && (s.CurrentPlayer < 0 || s.CurrentPlayer >= NumPlayers) {
+			return fmt.Errorf("invalid current player: %d", s.CurrentPlayer)
+		}
+	default:
+		return fmt.Errorf("invalid phase: %q", s.Phase)
+	}
+	if s.Declarer != -1 && (s.Declarer < 0 || s.Declarer >= NumPlayers) {
+		return fmt.Errorf("invalid declarer seat: %d", s.Declarer)
+	}
+	if (s.Phase == PhaseKitty || s.Phase == PhaseFriend || s.Phase == PhasePlaying) && (s.Declarer < 0 || s.Declarer >= NumPlayers) {
+		return fmt.Errorf("missing declarer for phase %s", s.Phase)
+	}
+	for p := 0; p < NumPlayers; p++ {
+		for _, c := range s.Hands[p] {
+			if c < 0 || int(c) >= DeckSize {
+				return fmt.Errorf("invalid card %d in seat %d hand", c, p)
+			}
+		}
+	}
+	for _, c := range s.Kitty {
+		if c < 0 || int(c) >= DeckSize {
+			return fmt.Errorf("invalid card %d in kitty", c)
+		}
+	}
+	for _, c := range s.DiscardedKitty {
+		if c < 0 || int(c) >= DeckSize {
+			return fmt.Errorf("invalid card %d in discarded kitty", c)
+		}
+	}
+	return nil
+}
+
 // ApplyPlay executes a card play move and resolves completed tricks and round end.
 func ApplyPlay(state *State, player int, move PlayMove) (*State, error) {
 	if state.Phase != PhasePlaying {
@@ -894,6 +943,30 @@ func ApplyPlay(state *State, player int, move PlayMove) (*State, error) {
 	analysis := AnalyzeHandLegality(state, player)
 	if !ContainsCard(analysis.LegalCards, move.Card) {
 		return nil, fmt.Errorf("illegal card %s for player %d", move.Card, player)
+	}
+
+	isLeader := len(state.CurrentTrick) == 0
+	if isLeader && move.Card.IsJoker() {
+		legalSuits := LegalJokerLeadSuits(state)
+		if len(legalSuits) == 0 {
+			if move.JokerSuit >= 0 {
+				return nil, errors.New("joker cannot declare a suit on Trick 10")
+			}
+		} else if move.JokerSuit >= 0 {
+			valid := false
+			for _, ls := range legalSuits {
+				if ls == move.JokerSuit {
+					valid = true
+					break
+				}
+			}
+			if !valid {
+				return nil, fmt.Errorf("illegal joker declared suit %s on Trick %d", move.JokerSuit.Symbol(), state.TrickNumber)
+			}
+		}
+	}
+	if move.JokerCall && (!isLeader || !CanActivateJokerCall(state, move.Card)) {
+		return nil, errors.New("joker call cannot be activated on this play")
 	}
 
 	next := state.Clone()

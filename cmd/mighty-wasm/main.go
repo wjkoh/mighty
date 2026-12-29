@@ -48,8 +48,8 @@ func handleCall(_ js.Value, args []js.Value) (out any) {
 			out = encodeResp(apiResponse{OK: false, Error: fmt.Sprintf("engine panic: %v", r)})
 		}
 	}()
-	if len(args) < 1 {
-		return encodeResp(apiResponse{OK: false, Error: "missing JSON request argument"})
+	if len(args) < 1 || args[0].Type() != js.TypeString {
+		return encodeResp(apiResponse{OK: false, Error: "missing JSON request string argument"})
 	}
 	var req apiRequest
 	if err := json.Unmarshal([]byte(args[0].String()), &req); err != nil {
@@ -75,8 +75,8 @@ func handleCall(_ js.Value, args []js.Value) (out any) {
 		return encodeStateResp(st, "")
 
 	case "applyBid":
-		if req.State == nil {
-			return encodeResp(apiResponse{OK: false, Error: "state required"})
+		if err := engine.ValidateState(req.State); err != nil {
+			return encodeResp(apiResponse{OK: false, Error: err.Error()})
 		}
 		if req.Player < 0 || req.Player >= engine.NumPlayers {
 			return encodeResp(apiResponse{OK: false, Error: "invalid player"})
@@ -88,11 +88,8 @@ func handleCall(_ js.Value, args []js.Value) (out any) {
 		return encodeStateResp(st, reason)
 
 	case "applyKitty":
-		if req.State == nil {
-			return encodeResp(apiResponse{OK: false, Error: "state required"})
-		}
-		if req.State.Declarer < 0 || req.State.Declarer >= engine.NumPlayers {
-			return encodeResp(apiResponse{OK: false, Error: "invalid declarer"})
+		if err := engine.ValidateState(req.State); err != nil {
+			return encodeResp(apiResponse{OK: false, Error: err.Error()})
 		}
 		st, err := engine.ApplyKittyDiscard(req.State, req.Discards, req.NewGiruda)
 		if err != nil {
@@ -101,11 +98,8 @@ func handleCall(_ js.Value, args []js.Value) (out any) {
 		return encodeStateResp(st, "")
 
 	case "applyFriend":
-		if req.State == nil {
-			return encodeResp(apiResponse{OK: false, Error: "state required"})
-		}
-		if req.State.Declarer < 0 || req.State.Declarer >= engine.NumPlayers {
-			return encodeResp(apiResponse{OK: false, Error: "invalid declarer"})
+		if err := engine.ValidateState(req.State); err != nil {
+			return encodeResp(apiResponse{OK: false, Error: err.Error()})
 		}
 		st, err := engine.ApplyFriendSelection(req.State, req.Friend)
 		if err != nil {
@@ -114,8 +108,8 @@ func handleCall(_ js.Value, args []js.Value) (out any) {
 		return encodeStateResp(st, "")
 
 	case "applyPlay":
-		if req.State == nil {
-			return encodeResp(apiResponse{OK: false, Error: "state required"})
+		if err := engine.ValidateState(req.State); err != nil {
+			return encodeResp(apiResponse{OK: false, Error: err.Error()})
 		}
 		if req.Player < 0 || req.Player >= engine.NumPlayers {
 			return encodeResp(apiResponse{OK: false, Error: "invalid player"})
@@ -127,15 +121,19 @@ func handleCall(_ js.Value, args []js.Value) (out any) {
 		return encodeStateResp(st, "")
 
 	case "computeDecision":
-		if req.State == nil {
-			return encodeResp(apiResponse{OK: false, Error: "state required"})
+		if err := engine.ValidateState(req.State); err != nil {
+			return encodeResp(apiResponse{OK: false, Error: err.Error()})
 		}
 		if req.Player < 0 || req.Player >= engine.NumPlayers {
 			return encodeResp(apiResponse{OK: false, Error: "invalid player"})
 		}
 		diff := req.Difficulty
 		if diff == "" {
-			diff = engine.DifficultyMaster
+			if req.AILevel != nil {
+				diff = engine.DifficultyAdaptive
+			} else {
+				diff = engine.DifficultyMaster
+			}
 		}
 		lvl := -1
 		if req.AILevel != nil {
@@ -145,8 +143,8 @@ func handleCall(_ js.Value, args []js.Value) (out any) {
 		return encodeResp(apiResponse{OK: true, Decision: &dec})
 
 	case "analyzeHuman":
-		if req.State == nil {
-			return encodeResp(apiResponse{OK: false, Error: "state required"})
+		if err := engine.ValidateState(req.State); err != nil {
+			return encodeResp(apiResponse{OK: false, Error: err.Error()})
 		}
 		legal := engine.AnalyzeHandLegality(req.State, 0)
 		prog := req.State.Progress()

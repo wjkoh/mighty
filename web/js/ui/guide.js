@@ -13,8 +13,8 @@ import {
   getJokerCallCard,
   isPointCard,
   createCardElement,
-} from './cards-svg.js?v=20261228e';
-import { SUIT_NAMES, t } from '../i18n.js?v=20261228e';
+} from './cards-svg.js?v=20261229a';
+import { SUIT_NAMES, t } from '../i18n.js?v=20261229a';
 
 const GUIDE_TABS = {
   en: [
@@ -218,7 +218,7 @@ export class GuideController {
         <div class="guide-grid-2">
           <div class="guide-box accent-gold">
             <h4>Ruling Party (Declarer + Secret Friend)</h4>
-            <p>Wins by capturing at least the bid (13–20 point cards). The Friend stays hidden until their called card hits the table.</p>
+            <p>Wins by capturing at least the bid (12–20 point cards). The Friend stays hidden until their called card hits the table.</p>
           </div>
           <div class="guide-box accent-jade">
             <h4>Opposition (3 Defenders)</h4>

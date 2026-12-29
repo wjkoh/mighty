@@ -263,10 +263,13 @@ func ChooseBidAction(state *State, player int, diff Difficulty, rng *rand.Rand) 
 
 // ChooseBidActionWithLevel selects a bid or pass scaled by adaptive AI level (0..100).
 func ChooseBidActionWithLevel(state *State, player int, diff Difficulty, aiLevel int, rng *rand.Rand) BidDecision {
+	if rng == nil {
+		rng = rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
+	}
 	hand := state.Hands[player]
 	level := ResolveEffectiveLevel(diff, aiLevel)
 
-	if IsDealMissEligible(hand) {
+	if !state.HasActedInBid[player] && IsDealMissEligible(hand) {
 		var suitCounts [4]int
 		maxSuit := 0
 		for _, c := range hand {
@@ -732,7 +735,13 @@ func cardRetentionValue(c Card, giruda Suit, trickNumber int, played *[DeckSize]
 // SelectTacticalMove picks a Mighty-literate tactical move.
 // If exactFriend >= -1 (inside a determinized rollout), exact team membership is used.
 func SelectTacticalMove(state *State, player int, belief *BeliefState, rng *rand.Rand, noise float64, exactFriend int) PlayMove {
+	if rng == nil {
+		rng = rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
+	}
 	moves := LegalMoves(state, player)
+	if len(moves) == 0 {
+		return PlayMove{Card: NoCard, JokerSuit: -1}
+	}
 	if len(moves) == 1 {
 		return moves[0]
 	}
@@ -1064,6 +1073,9 @@ type worldSlot struct {
 }
 
 func sampleDeterminizedWorld(state *State, viewer int, belief *BeliefState, rng *rand.Rand) *State {
+	if rng == nil {
+		rng = rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
+	}
 	sim := state.Clone()
 	declarer := state.Declarer
 	giruda := state.Giruda
@@ -1197,6 +1209,9 @@ func sampleDeterminizedWorld(state *State, viewer int, belief *BeliefState, rng 
 		totalNeed := 0
 		for _, idx := range eligible {
 			totalNeed += slots[idx].need
+		}
+		if totalNeed <= 0 {
+			break
 		}
 		pick := rng.IntN(totalNeed)
 		chosen := eligible[len(eligible)-1]
@@ -1400,6 +1415,9 @@ func ChoosePlayMove(state *State, player int, diff Difficulty, rng *rand.Rand) P
 
 // ChoosePlayMoveWithLevel selects a card play scaled smoothly by effective AI level (0..100).
 func ChoosePlayMoveWithLevel(state *State, player int, diff Difficulty, aiLevel int, rng *rand.Rand) PlayDecision {
+	if rng == nil {
+		rng = rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
+	}
 	moves := LegalMoves(state, player)
 	if len(moves) == 0 {
 		return PlayDecision{Move: PlayMove{Card: NoCard, JokerSuit: -1}, ReasonKey: "coach_play_general"}
