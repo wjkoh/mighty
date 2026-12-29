@@ -665,7 +665,6 @@ button,
   gap: 1px;
 }
 .mts-pips .pt-pip { height: 8px; }
-.ai-meter-mode { display: none; }
 
 .gauge-pixel-grid {
   position: absolute;
@@ -3439,7 +3438,7 @@ button,
   }
   .player-hand { order: 3; }
   .player-meta {
-    padding: 2px 9px;
+    padding: 3px 10px;
     gap: 6px;
     border-width: 1.5px;
     box-shadow: none;
