@@ -3769,3 +3769,48 @@ button,
     scroll-behavior: auto !important;
   }
 }
+
+/* ==================== KOREAN (HANGUL) GALMURI11 LEGIBILITY FLOOR ==================== */
+/* Galmuri11 is an 11px bitmap pixel font; Hangul syllables blur below 9.5–11px. */
+html[lang="ko"] .sb-sec-head,
+html[lang="ko"] .sb-sec-sub,
+html[lang="ko"] .side-lbl,
+html[lang="ko"] .ai-meter-mode,
+html[lang="ko"] .ai-meter-lvl,
+html[lang="ko"] .role-badge,
+html[lang="ko"] .card-badge {
+  font-size: 11px;
+  letter-spacing: 0;
+}
+html[lang="ko"] .ms-chip .ms-nm { font-size: 10.5px; }
+
+@media (max-width: 640px) {
+  html[lang="ko"] .hud-btn { font-size: 11px; }
+  html[lang="ko"] .hud-btn-lang { font-size: 10.5px; }
+  html[lang="ko"] .mts-status-row,
+  html[lang="ko"] .mts-contract .c-giruda,
+  html[lang="ko"] .mts-ai,
+  html[lang="ko"] .mts-side { font-size: 11px; }
+  html[lang="ko"] .mts-contract .c-friend { font-size: 10px; }
+  html[lang="ko"] .mts-you-dot { font-size: 9.5px; padding: 1px 4px; line-height: 1.2; }
+  html[lang="ko"] .seat-name { font-size: 11px; }
+  html[lang="ko"] .seat .role-badge { font-size: 9px; padding: 1px 4px; line-height: 1.2; }
+  html[lang="ko"] .seat-stats { font-size: 10px; }
+  html[lang="ko"] .trick-slot .trick-seat-tag { font-size: 10.5px; }
+  html[lang="ko"] .card-badge { font-size: 9px; padding: 1px 4px; }
+  html[lang="ko"] .player-hand .card-badge,
+  html[lang="ko"] .card-tag-new { font-size: 8.5px; padding: 1px 3px; }
+  html[lang="ko"] .field-label,
+  html[lang="ko"] .phase-panel p.phase-desc,
+  html[lang="ko"] .bid-highest-box { font-size: 11px; }
+  html[lang="ko"] .suit-btn .nm { font-size: 10px; }
+  html[lang="ko"] .coach-winrate { font-size: 10.5px; }
+  html[lang="ko"] .coach-popover p,
+  html[lang="ko"] .hint-strip,
+  html[lang="ko"] .tutorial-banner p { font-size: 11px; }
+  html[lang="ko"] .rst-sub,
+  html[lang="ko"] .result-road-box,
+  html[lang="ko"] .ai-adapt-title,
+  html[lang="ko"] .welcome-eyebrow,
+  html[lang="ko"] .welcome-colophon { font-size: 11px; }
+}

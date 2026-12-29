@@ -8,8 +8,8 @@ import {
   JOKER_ID,
   getMightyCard,
   formatCardText,
-} from './cards-svg.js?v=20261229d';
-import { SUIT_NAMES, BOT_NAMES } from '../i18n.js?v=20261229d';
+} from './cards-svg.js?v=20261229e';
+import { SUIT_NAMES, BOT_NAMES } from '../i18n.js?v=20261229e';
 
 // Seats: 1 = Mina, 2 = Junho, 3 = Sora, 4 = Taehyun
 const POKE_LINES = {
