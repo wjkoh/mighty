@@ -1,8 +1,8 @@
 // Mighty (마이티) — Main Game Controller (Go WASM Worker + WebGL2 + SVG Cards + Bilingual Guide)
 
-import { TableGL } from './webgl/table-gl.js?v=20261229b';
-import { sound } from './audio/sound.js?v=20261229b';
-import { bgm } from './audio/bgm.js?v=20261229b';
+import { TableGL } from './webgl/table-gl.js?v=20261229c';
+import { sound } from './audio/sound.js?v=20261229c';
+import { bgm } from './audio/bgm.js?v=20261229c';
 import {
   SUIT_SPADES,
   SUIT_DIAMONDS,
@@ -13,15 +13,18 @@ import {
   RANK_LABELS,
   JOKER_ID,
   cardSuit,
+  cardRank,
+  suitColorClass,
+  suitPixelSvg,
   isPointCard,
   getMightyCard,
   getJokerCallCard,
   formatCardText,
   createCardElement,
-} from './ui/cards-svg.js?v=20261229b';
-import { GuideController, renderCardTracker } from './ui/guide.js?v=20261229b';
-import { pickMightyBanter } from './ui/banter.js?v=20261229b';
-import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261229b';
+} from './ui/cards-svg.js?v=20261229c';
+import { GuideController, renderCardTracker } from './ui/guide.js?v=20261229c';
+import { pickMightyBanter } from './ui/banter.js?v=20261229c';
+import { SUIT_NAMES, BOT_NAMES, t } from './i18n.js?v=20261229c';
 
 const STORAGE_KEY = 'mighty_prefs_v1';
 const SESSION_KEY = 'mighty_session_v1';
@@ -49,7 +52,7 @@ const PACE_MS = {
 // ==================== WASM WORKER RPC CLIENT ====================
 class WasmEngineClient {
   constructor() {
-    this.worker = new Worker('./js/wasm-worker.js?v=20261229b');
+    this.worker = new Worker('./js/wasm-worker.js?v=20261229c');
     this.nextId = 1;
     this.pending = new Map();
     this.fatalError = null;
@@ -1551,7 +1554,12 @@ class MightyApp {
 
     if (action.type === 'bid') {
       const suitIdx = action.suit ?? 0;
-      this.seatBubbles[actor] = `${action.amount} ${SUIT_SYMBOLS[suitIdx] || 'NT'}`;
+      if (suitIdx >= 0 && suitIdx <= 3) {
+        const sc = suitColorClass(suitIdx, this.prefs.fourColor);
+        this.seatBubbles[actor] = `<span class="bid-bubble-inner"><span>${action.amount}</span><span class="bid-suit-inline ${sc}" aria-hidden="true">${suitPixelSvg(suitIdx, 11)}</span></span>`;
+      } else {
+        this.seatBubbles[actor] = `${action.amount} NT`;
+      }
     } else if (action.type === 'pass') {
       this.seatBubbles[actor] = t(L, 'rolePassed');
     }
@@ -2491,28 +2499,45 @@ class MightyApp {
     const pill = document.getElementById('contract-pill');
     const cText = document.getElementById('contract-text');
     const mtsContract = document.getElementById('mts-contract');
+    const suitChipHtml = (suit, compact = false) => {
+      if (suit < 0 || suit > 3) return 'NT';
+      const sc = suitColorClass(suit, this.prefs.fourColor);
+      return `<span class="suit-pip-chip ${compact ? 'is-compact' : ''} ${sc}" aria-hidden="true">${suitPixelSvg(suit, compact ? 9 : 13)}</span>`;
+    };
+    const cardChipHtml = (card, compact = false) => {
+      const cs = cardSuit(card);
+      const cr = cardRank(card);
+      if (cs < 0 || cr < 0) return formatCardText(card, L);
+      const sc = suitColorClass(cs, this.prefs.fourColor);
+      return `<span class="mini-card-chip ${compact ? 'is-compact' : ''} ${sc}" aria-label="${formatCardText(card, L)}"><span class="chip-suit" aria-hidden="true">${suitPixelSvg(cs, compact ? 8 : 10)}</span><span class="chip-rank">${RANK_LABELS[cr]}</span></span>`;
+    };
     if (s.declarer < 0) {
       pill.classList.add('is-pending');
-      const pendingTxt = s.highestBid
-        ? `${BOT_NAMES[L][s.highestBid.player]}: ${s.highestBid.amount} ${SUIT_SYMBOLS[s.highestBid.suit]}`
-        : t(L, 'contractPending');
-      cText.textContent = pendingTxt;
-      if (mtsContract) mtsContract.textContent = pendingTxt;
+      if (s.highestBid) {
+        cText.innerHTML = `<span class="c-pending-bid">${BOT_NAMES[L][s.highestBid.player]}: ${s.highestBid.amount} ${suitChipHtml(s.highestBid.suit, false)}</span>`;
+        if (mtsContract) mtsContract.innerHTML = `<span class="c-pending-bid">${BOT_NAMES[L][s.highestBid.player]}: ${s.highestBid.amount} ${suitChipHtml(s.highestBid.suit, true)}</span>`;
+      } else {
+        const pendingTxt = t(L, 'contractPending');
+        cText.textContent = pendingTxt;
+        if (mtsContract) mtsContract.textContent = pendingTxt;
+      }
     } else {
       pill.classList.remove('is-pending');
-      const gSym = SUIT_SYMBOLS[s.giruda];
-      let friendHtml = '';
-      if (s.friendSpec) {
-        let fLabel = '';
-        if (s.friendSpec.type === 'no_friend') fLabel = t(L, 'friendNoFriend');
-        else if (s.friendSpec.type === 'first_trick') fLabel = t(L, 'friendFirstTrick');
-        else fLabel = formatCardText(s.friendSpec.card, L);
-        const revName = s.friendRevealed && s.friendPlayer >= 0 ? ` · ${BOT_NAMES[L][s.friendPlayer]}` : '';
-        friendHtml = `<span class="c-friend ${s.friendRevealed ? '' : 'is-hidden'}">★ ${fLabel}${revName}</span>`;
-      }
-      const contractHtml = `<span class="c-giruda">${s.contract} ${gSym}</span>${friendHtml}`;
-      cText.innerHTML = contractHtml;
-      if (mtsContract) mtsContract.innerHTML = contractHtml;
+      const buildContractHtml = (compact) => {
+        let friendHtml = '';
+        if (s.friendSpec) {
+          let fHtml = '';
+          if (s.friendSpec.type === 'no_friend') fHtml = t(L, 'friendNoFriend');
+          else if (s.friendSpec.type === 'first_trick') fHtml = t(L, 'friendFirstTrick');
+          else if (s.friendSpec.card === JOKER_ID) fHtml = formatCardText(JOKER_ID, L);
+          else fHtml = cardChipHtml(s.friendSpec.card, compact);
+          const revName = s.friendRevealed && s.friendPlayer >= 0 ? ` · ${BOT_NAMES[L][s.friendPlayer]}` : '';
+          friendHtml = `<span class="c-friend ${s.friendRevealed ? '' : 'is-hidden'}">★ ${fHtml}${revName}</span>`;
+        }
+        return `<span class="c-giruda"><span>${s.contract}</span>${suitChipHtml(s.giruda, compact)}</span>${friendHtml}`;
+      };
+      cText.innerHTML = buildContractHtml(false);
+      if (mtsContract) mtsContract.innerHTML = buildContractHtml(true);
     }
 
     // Live 20-Point Score Gauge + 10-Trick Visual Dots + Diverging Cumulative Bars

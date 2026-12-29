@@ -127,7 +127,7 @@ const PIXEL_SUITS = {
   ],
 };
 
-function suitPixelSvg(suit, sizePx) {
+export function suitPixelSvg(suit, sizePx) {
   const rows = PIXEL_SUITS[suit];
   if (!rows) return '';
   return pixelSvg(rows, { X: 'currentColor' }, sizePx, sizePx, 'px-suit-glyph');
@@ -237,7 +237,7 @@ export function createCardElement(card, opts = {}) {
           <span class="joker-vtext">JOKER</span>
         </span>
         <span class="card-joker-art-wrap">
-          <img class="card-joker-art px-img" src="./assets/joker-px.png?v=20261229b" alt="Joker" draggable="false" />
+          <img class="card-joker-art px-img" src="./assets/joker-px.png?v=20261229c" alt="Joker" draggable="false" />
         </span>
         <span class="card-corner corner-br joker-corner">
           <span class="rank">★</span>

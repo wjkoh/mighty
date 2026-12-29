@@ -313,10 +313,69 @@ button,
 }
 
 .contract-pill .c-giruda {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   font-size: 22px;
   color: var(--amber-bright);
   text-shadow: 2px 2px 0 var(--ink-outline);
+}
+.c-pending-bid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.suit-pip-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 21px;
+  height: 21px;
+  background: var(--card-ivory);
+  border: 2px solid var(--amber-bright);
+  box-shadow: inset 1px 1px 0 #ffffff, 0 2px 0 var(--ink-outline);
+  flex-shrink: 0;
+  line-height: 1;
+}
+.suit-pip-chip.is-compact {
+  width: 15px;
+  height: 15px;
+  border-width: 1.5px;
+  box-shadow: none;
+}
+.mini-card-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px 1px 4px;
+  background: var(--card-ivory);
+  color: var(--suit-black);
+  border: 1.5px solid var(--ink-outline);
+  box-shadow: inset 1px 1px 0 #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1;
+  vertical-align: middle;
+}
+.mini-card-chip.is-compact {
+  padding: 1px 3px;
+  gap: 2px;
+  font-size: 9px;
+  border-width: 1px;
+  box-shadow: none;
+}
+.mini-card-chip .chip-suit,
+.bid-suit-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.bid-bubble-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .contract-pill .c-declarer {
@@ -327,7 +386,10 @@ button,
 }
 
 .contract-pill .c-friend {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   margin-top: 8px;
   padding: 4px 10px;
   background: var(--jade);
@@ -599,8 +661,11 @@ button,
   text-overflow: ellipsis;
   min-width: 0;
 }
-.mts-contract .c-giruda { font-size: 11.5px; color: var(--amber-bright); }
+.mts-contract .c-giruda { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--amber-bright); }
 .mts-contract .c-friend {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   padding: 1px 5px;
   background: var(--jade);
   border: 1.5px solid var(--ink-outline);
@@ -3154,7 +3219,7 @@ button,
   .brand-text strong { font-size: 14px; }
 
   .contract-pill { padding: 5px 10px; font-size: 11.5px; display: flex; align-items: center; gap: 7px; }
-  .contract-pill .c-giruda { font-size: 13px; display: inline; }
+  .contract-pill .c-giruda { font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
   .contract-pill .c-declarer { display: inline; margin-top: 0; margin-left: 6px; font-size: 11px; }
   .contract-pill .c-friend { margin-top: 0; margin-left: 6px; font-size: 10.5px; padding: 1px 6px; }
 
