@@ -1091,8 +1091,8 @@ class MightyApp {
   }
 
   toggleTurnCoach() {
-    if (!this.isCoachTurnReady()) return;
-    if (this.isCoachVisible() || this.coachPending) {
+    if (!this.isCoachTurnReady() || this.coachPending) return;
+    if (this.isCoachVisible()) {
       this.dismissTurnCoach();
       return;
     }

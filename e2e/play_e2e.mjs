@@ -299,7 +299,7 @@ async function playCompleteRoundAsHuman(cdp, { bidMode = 'coach', testIllegalFir
         stats.bidsClicked++;
       } else if (bidMode === 'coach') {
         // Click on-demand ✦ Hint chip and follow its recommendation via actual DOM buttons!
-        if (await cdp.eval(`document.getElementById('coach-popover').classList.contains('hidden')`)) {
+        if (await cdp.eval(`!window.__mightyApp.coachPending && document.getElementById('coach-popover').classList.contains('hidden')`)) {
           await cdp.click('#btn-coach');
         }
         await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'on-demand coach bid popover');
@@ -321,7 +321,7 @@ async function playCompleteRoundAsHuman(cdp, { bidMode = 'coach', testIllegalFir
     // 2. KITTY EXCHANGE (Seat 0 Declarer)
     if (snap.phase === 'kitty' && snap.declarer === 0 && snap.confirmKittyExists) {
       assert(snap.handLen === 13, `Declarer should hold 13 cards in Kitty phase, got ${snap.handLen}`);
-      if (await cdp.eval(`document.getElementById('coach-popover').classList.contains('hidden')`)) {
+      if (bidMode !== 'tutorial' && await cdp.eval(`!window.__mightyApp.coachPending && document.getElementById('coach-popover').classList.contains('hidden')`)) {
         await cdp.click('#btn-coach');
       }
       await cdp.waitFor(`document.querySelectorAll('#player-hand .card-coach').length === 3`, '3 coach kitty cards');
@@ -357,7 +357,7 @@ async function playCompleteRoundAsHuman(cdp, { bidMode = 'coach', testIllegalFir
 
     // 3. FRIEND SELECTION (Seat 0 Declarer)
     if (snap.phase === 'friend' && snap.declarer === 0 && snap.confirmFriendExists) {
-      if (await cdp.eval(`document.getElementById('coach-popover').classList.contains('hidden')`)) {
+      if (bidMode !== 'tutorial' && await cdp.eval(`!window.__mightyApp.coachPending && document.getElementById('coach-popover').classList.contains('hidden')`)) {
         await cdp.click('#btn-coach');
       }
       await cdp.waitFor(`!document.getElementById('coach-popover').classList.contains('hidden')`, 'coach friend popover');
