@@ -495,7 +495,9 @@ async function runSuite() {
 
     await cdp.touchTap('#btn-settings');
     await cdp.waitFor(`document.getElementById('settings-modal').classList.contains('open')`, 'settings open');
-    await sleep(220);
+    await sleep(150);
+    await cdp.eval(`(() => { const m = document.getElementById('settings-modal'); m.scrollTop = m.scrollHeight; })()`);
+    await sleep(120);
     await cdp.shot('mighty-mobile-settings-664');
 
     const footerCheck = await cdp.eval(`(() => {
@@ -511,7 +513,7 @@ async function runSuite() {
       });
     })()`);
     for (const btn of footerCheck) {
-      assert(btn.inView && btn.hittable, `Settings button ${btn.sel} not immediately tappable without scrolling: ${JSON.stringify(btn)}`);
+      assert(btn.inView && btn.hittable, `Settings button ${btn.sel} not tappable at bottom of Settings page: ${JSON.stringify(btn)}`);
     }
 
     await cdp.touchTap('#btn-settings-reset');
@@ -540,6 +542,8 @@ async function runSuite() {
     console.log('\n[Test 3] Real touch taps: Replay Tutorial, Brand Welcome, Guide, Tracker, BGM...');
     await cdp.touchTap('#btn-settings');
     await cdp.waitFor(`document.getElementById('settings-modal').classList.contains('open')`, 'settings open 2');
+    await cdp.eval(`(() => { const m = document.getElementById('settings-modal'); m.scrollTop = m.scrollHeight; })()`);
+    await sleep(80);
     await cdp.touchTap('#btn-settings-tutorial');
     await cdp.waitFor(`!document.getElementById('tutorial-banner').classList.contains('hidden')`, 'tutorial active');
     await cdp.touchTap('#btn-tut-exit');

@@ -193,9 +193,9 @@ export const STRINGS = {
     resultColPlayer: 'Player',
     resultColRole: 'Role',
     resultColTricks: 'Tricks',
-    resultColDelta: 'Hand',
+    resultColDelta: 'Round',
     resultColTotal: 'Total',
-    btnNextRound: 'Next Hand',
+    btnNextRound: 'Next Round',
 
     // Settings Modal
     settingsTitle: 'Settings',
@@ -461,9 +461,9 @@ export const STRINGS = {
     resultColPlayer: '플레이어',
     resultColRole: '역할',
     resultColTricks: '트릭',
-    resultColDelta: '이번 판',
+    resultColDelta: '라운드',
     resultColTotal: '누적',
-    btnNextRound: '다음 판',
+    btnNextRound: '다음 라운드',
 
     // Settings Modal
     settingsTitle: '설정',
