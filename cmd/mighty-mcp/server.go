@@ -28,6 +28,7 @@ type Session struct {
 	Difficulty engine.Difficulty  `json:"difficulty"`
 	AILevel    int                `json:"aiLevel"`
 	Rules      engine.RuleOptions `json:"rules"`
+	Tutorial   bool               `json:"tutorial,omitempty"`
 	UpdatedAt  int64              `json:"updatedAt"`
 }
 
@@ -539,6 +540,9 @@ func (s *Server) advanceBots(sess *Session, events *[]string) error {
 		switch sess.State.Phase {
 		case engine.PhaseBidding:
 			act := dec.Bid.Action
+			if sess.Tutorial && sess.State.HighestBid != nil && sess.State.HighestBid.Player == 0 {
+				act = engine.BidAction{Type: "pass"}
+			}
 			next, reason, err := engine.ApplyBid(sess.State, p, act)
 			if err != nil {
 				return err
@@ -651,6 +655,7 @@ func (s *Server) NewGame(args NewGameArgs) (*PublicView, error) {
 		Difficulty: diff,
 		AILevel:    lvl,
 		Rules:      rules,
+		Tutorial:   args.Tutorial,
 	}
 	var events []string
 	if err := s.advanceBots(sess, &events); err != nil {
@@ -911,6 +916,7 @@ func (s *Server) NextRound(args SessionRefArgs) (*PublicView, error) {
 	}
 	prev := sess.State
 	nextDealer := (prev.Dealer + 1) % engine.NumPlayers
+	sess.Tutorial = false
 	sess.State = engine.NewRoundWithRules(nextDealer, prev.RoundNumber+1, prev.CumulativeScores, s.rng, nil, sess.Rules)
 	var events []string
 	if err := s.advanceBots(sess, &events); err != nil {
